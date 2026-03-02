@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quản Lý Vật Tư & Sản Xuất</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans',sans-serif;background:#0a0e1a;color:#e0e6f0}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#0d1320}
+::-webkit-scrollbar-thumb{background:#2d3f5f;border-radius:3px}
+input:focus,select:focus,textarea:focus{border-color:#3b82f6!important;outline:none;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+select option{background:#0d1320;color:#e0e6f0}
+select optgroup{background:#111827;color:#60a5fa;font-weight:700;font-style:normal;padding:6px 0;font-size:13px}
+select optgroup option{background:#0d1320;color:#e0e6f0;font-weight:400;padding:4px 12px}
+textarea{resize:vertical}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.anim{animation:fadeIn .3s ease-out}
+.pulse{animation:pulse 2s infinite}
+button{transition:all .15s ease}
+button:hover{filter:brightness(1.15);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+tr:hover td{background:rgba(59,130,246,.04)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600}
+.toast{position:fixed;top:20px;right:20px;padding:14px 24px;border-radius:10px;font-size:14px;font-weight:600;z-index:9999;animation:fadeIn .3s;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.img-thumb{width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #2d3f5f;cursor:pointer;transition:transform .2s}
+.img-thumb:hover{transform:scale(1.1)}
+.lightbox{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:10000;cursor:pointer}
+.lightbox img,.lightbox video{max-width:90vw;max-height:90vh;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useMemo}=React;
+
+/* ═══ API ═══ */
+const API={
+  async load(){try{const r=await fetch('/api/data');return await r.json();}catch{return null;}},
+  async save(data){try{await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return true;}catch{return false;}},
+  async upload(files){const fd=new FormData();files.forEach((f,i)=>fd.append(`file_${i}`,f));try{const r=await fetch('/api/upload',{method:'POST',body:fd});return await r.json();}catch{return{ok:false,files:[]};}},
+  async deleteFile(fn){try{await fetch(`/api/upload/${fn}`,{method:'DELETE'});}catch{}},
+};
+
+/* ═══ UTILS ═══ */
+const uid=()=>Math.random().toString(36).substr(2,9)+Date.now().toString(36);
+const ddmmyy=()=>{const d=new Date();return`${String(d.getDate()).padStart(2,'0')}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getFullYear()).slice(-2)}`;};
+const ddmmyyyy=()=>{const d=new Date();return`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;};
+const nowStr=()=>{const d=new Date();return`${ddmmyyyy()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+
+/* ═══ CONSTANTS ═══ */
+const PERMS={create_import:"Tạo phiếu nhập",create_export:"Tạo phiếu xuất",approve:"Duyệt phiếu (Audit)",create_damaged:"Tạo phiếu VT hỏng",approve_damaged:"Duyệt phiếu VT hỏng",view:"Xem dữ liệu",edit:"Chỉnh sửa",delete:"Xóa phiếu"};
+const ROLES={admin:"Quản trị",warehouse_in:"Nhập kho",warehouse_out:"Xuất kho",auditor:"Kiểm đếm / Duyệt",viewer:"Xem"};
+const ASTATUS={pending:{l:"Chờ duyệt",c:"#f59e0b",i:"⏳"},in_review:{l:"Đang kiểm",c:"#3b82f6",i:"🔍"},approved:{l:"Đã duyệt",c:"#10b981",i:"✅"},rejected:{l:"Từ chối",c:"#ef4444",i:"❌"},revised:{l:"Đã sửa",c:"#8b5cf6",i:"🔄"}};
+const TYPE_LABELS={main:"VT Chính",sub:"VT Phụ",semi:"BTP",finished:"Thành Phẩm"};
+const TYPE_COLORS={main:"#3b82f6",sub:"#10b981",semi:"#f59e0b",finished:"#8b5cf6"};
+const TYPE_ICONS={main:"🔧",sub:"🔩",semi:"📋",finished:"✅"};
+const EXP_PURPOSE={production:{l:"Sản xuất",c:"#3b82f6",i:"🏭",bal:true},warranty:{l:"Bảo hành",c:"#f59e0b",i:"🔄",bal:true},sale:{l:"Bán",c:"#10b981",i:"💰",bal:false},destroy:{l:"Tiêu hủy",c:"#ef4444",i:"🗑",bal:false},return_mfr:{l:"Trả về NSX",c:"#8b5cf6",i:"↩️",bal:false},general:{l:"Chung",c:"#94a3b8",i:"📦",bal:false}};
+const DMG_PURPOSE={nhap_kho:{l:"Nhập kho hỏng",c:"#3b82f6"},tra_nsx:{l:"Trả NSX",c:"#f59e0b"},tieu_huy:{l:"Tiêu hủy",c:"#ef4444"}};
+
+/* ═══ STOCK CALC: Imports(ALL) - Exports(APPROVED only) ═══ */
+function stockOf(materialId, D){
+  const imp=D.importSlips.filter(s=>s.materialId===materialId).reduce((a,v)=>a+Number(v.quantity),0);
+  const exp=D.exportSlips.filter(s=>s.approvalStatus==="approved").reduce((a,v)=>{
+    const it=(v.items||[]).find(x=>x.materialId===materialId);
+    return a+(it?Number(it.quantity):0);
+  },0);
+  const dmg=(D.damagedSlips||[]).filter(s=>s.materialId===materialId).reduce((a,v)=>a+Number(v.quantity),0);
+  return imp-exp-dmg;
+}
+/* Remaining qty per import slip (FIFO) for a material */
+function stockByImport(materialId, D){
+  const impSlips=D.importSlips.filter(s=>s.materialId===materialId).sort((a,b)=>(a.slipNumber||"").localeCompare(b.slipNumber||""));
+  // calc how much was exported from each import (via sourceAllocations)
+  const usedMap={};
+  D.exportSlips.filter(s=>s.approvalStatus==="approved").forEach(ex=>{
+    (ex.items||[]).forEach(it=>{
+      (it.sourceAllocations||[]).forEach(sa=>{
+        usedMap[sa.importSlipId]=(usedMap[sa.importSlipId]||0)+Number(sa.quantity);
+      });
+    });
+  });
+  // For exports without sourceAllocations (legacy), do FIFO deduction
+  const legacyExports=[];
+  D.exportSlips.filter(s=>s.approvalStatus==="approved").forEach(ex=>{
+    (ex.items||[]).forEach(it=>{
+      if(it.materialId===materialId&&(!it.sourceAllocations||it.sourceAllocations.length===0)){
+        legacyExports.push(Number(it.quantity));
+      }
+    });
+  });
+  const results=impSlips.map(s=>({slipId:s.id,slipNumber:s.slipNumber,date:s.date,supplier:s.supplier||"-",originalQty:Number(s.quantity),used:usedMap[s.id]||0}));
+  // Apply legacy FIFO deduction
+  let legacyTotal=legacyExports.reduce((a,v)=>a+v,0);
+  results.forEach(r=>{
+    const avail=r.originalQty-r.used;
+    if(legacyTotal>0&&avail>0){
+      const deduct=Math.min(avail,legacyTotal);
+      r.used+=deduct;
+      legacyTotal-=deduct;
+    }
+  });
+  return results.map(r=>({...r,remaining:r.originalQty-r.used})).filter(r=>r.remaining>0);
+}
+
+/* ═══ STYLES ═══ */
+const S={
+  card:{background:"#111827",border:"1px solid #1e3a5f",borderRadius:12,padding:20,marginBottom:16},
+  inp:{background:"#0d1320",border:"1px solid #2d3f5f",borderRadius:8,padding:"10px 14px",color:"#e0e6f0",fontSize:14,width:"100%",boxSizing:"border-box",outline:"none",transition:"all .2s"},
+  sel:{background:"#0d1320",border:"1px solid #2d3f5f",borderRadius:8,padding:"10px 14px",color:"#e0e6f0",fontSize:14,width:"100%",boxSizing:"border-box",cursor:"pointer",appearance:"auto"},
+  btn:{border:"none",borderRadius:8,padding:"10px 20px",cursor:"pointer",fontWeight:600,fontSize:14,color:"#fff"},
+  lbl:{fontSize:12,color:"#94a3b8",marginBottom:6,display:"block",fontWeight:600,textTransform:"uppercase",letterSpacing:".5px"},
+  tbl:{width:"100%",borderCollapse:"collapse",fontSize:13},
+  th:{padding:"12px 14px",textAlign:"left",borderBottom:"2px solid #1e3a5f",color:"#94a3b8",fontWeight:600,fontSize:11,textTransform:"uppercase",letterSpacing:".5px",position:"sticky",top:0,background:"#111827",zIndex:1},
+  td:{padding:"11px 14px",borderBottom:"1px solid #151f32"},
+  ro:{background:"#1a2744",border:"1px solid #2d3f5f",borderRadius:8,padding:"10px 14px",color:"#e0e6f0",fontSize:14,width:"100%",boxSizing:"border-box"},
+};
+
+/* ═══ PDF GENERATOR ═══ */
+function generateSlipPDF(slip, D){
+  const isDmg=slip.type==="damaged"||slip.slipType==="damaged";
+  const isImport=!isDmg&&(slip.type==="import"||slip.slipType==="import");
+  const title=isDmg?"PHIẾU VẬT TƯ HỎNG":isImport?"PHIẾU NHẬP KHO":"PHIẾU XUẤT KHO";
+  const pLb={nhap_kho:"Nhập kho hỏng",tra_nsx:"Trả NSX",tieu_huy:"Tiêu hủy"};
+  const items=isDmg?[{name:slip.materialName||slip.name,supplier:slip.supplier,model:slip.model,sku:slip.sku,quantity:slip.quantity}]
+    :isImport?[{name:slip.materialName||slip.name,supplier:slip.supplier,model:slip.model,sku:slip.sku,quantity:slip.quantity}]
+    :(slip.items||[]).map(it=>({name:it.materialName||it.name||"-",supplier:it.supplier,model:it.model,sku:it.sku,quantity:it.quantity,
+      sources:(it.sourceAllocations||[]).map(sa=>{const imp=D.importSlips.find(s=>s.id===sa.importSlipId);return{slipNumber:imp?.slipNumber||sa.importSlipId,qty:sa.quantity};})
+    }));
+  const showSrc=!isImport&&!isDmg;
+  const rows=items.map((it,i)=>`<tr><td style="border:1px solid #333;padding:8px;text-align:center">${i+1}</td>
+    <td style="border:1px solid #333;padding:8px">${it.name}</td>
+    <td style="border:1px solid #333;padding:8px">${it.supplier||"-"}</td>
+    <td style="border:1px solid #333;padding:8px">${it.model||"-"}</td>
+    <td style="border:1px solid #333;padding:8px">${it.sku||"-"}</td>
+    <td style="border:1px solid #333;padding:8px;text-align:center;font-weight:bold">${it.quantity}</td>
+    ${showSrc&&it.sources?.length?`<td style="border:1px solid #333;padding:8px;font-size:11px">${it.sources.map(s=>`${s.slipNumber}: ${s.qty}`).join('<br>')}</td>`:(showSrc?'<td style="border:1px solid #333;padding:8px">-</td>':'')}</tr>`).join('');
+  const statusLabel=ASTATUS[slip.approvalStatus]?ASTATUS[slip.approvalStatus].l:"Chờ duyệt";
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title} - ${slip.slipNumber}</title>
+<style>body{font-family:'Segoe UI',sans-serif;padding:40px;color:#1a1a1a;max-width:800px;margin:0 auto}
+h1{text-align:center;font-size:22px;margin-bottom:4px}
+.sub{text-align:center;color:#666;margin-bottom:24px;font-size:13px}
+.info{display:flex;justify-content:space-between;margin-bottom:20px;font-size:13px}
+.info div{flex:1}
+table{width:100%;border-collapse:collapse;margin-bottom:24px;font-size:13px}
+th{background:#f0f0f0;border:1px solid #333;padding:8px;font-weight:600;font-size:11px;text-transform:uppercase}
+.signatures{display:flex;justify-content:space-between;margin-top:50px;text-align:center}
+.sig-box{width:30%;border-top:none}
+.sig-box .title{font-weight:600;font-size:13px;margin-bottom:8px}
+.sig-box .name{font-size:12px;color:#666;margin-bottom:60px}
+.sig-box .line{border-bottom:1px solid #333;margin-bottom:4px}
+.note{background:#f9f9f9;padding:12px;border-radius:6px;margin-bottom:20px;font-size:12px;border-left:4px solid #3b82f6}
+.dmg-note{background:#fff5f5;border-left:4px solid #ef4444}
+@media print{body{padding:20px}button{display:none!important}}
+</style></head><body>
+<h1>${title}</h1>
+<div class="sub">Số phiếu: <b>${slip.slipNumber}</b> | Trạng thái: <b>${statusLabel}</b></div>
+<div class="info">
+  <div><b>Ngày:</b> ${slip.date}</div>
+  <div><b>Người lập:</b> ${slip.createdBy||"-"}</div>
+  ${slip.linkedSlip?`<div><b>Phiếu NK liên kết:</b> ${slip.linkedSlip}</div>`:''}
+  ${slip.linkedSlips?`<div><b>Phiếu LK:</b> ${slip.linkedSlips}</div>`:''}
+</div>
+${isDmg?`<div class="note dmg-note">⚠️ <b>Loại:</b> Vật tư hỏng | <b>Mục đích:</b> ${pLb[slip.purpose]||"-"} | <b>Phiếu NK nguồn:</b> ${slip.linkedSlip||"-"}</div>`:''}
+${slip.productName?`<div class="note">🏭 <b>Sản phẩm:</b> ${slip.productName} × ${slip.productQty} | <b>Mục đích:</b> ${({production:"Sản xuất",sale:"Xuất bán",warranty:"Bảo hành"})[slip.purpose]||"Chung"}</div>`:''}
+${slip.note?`<div class="note">📝 ${slip.note}</div>`:''}
+<table>
+<thead><tr><th>STT</th><th>Tên Vật Tư</th><th>NCC</th><th>Model</th><th>SKU</th><th>Số Lượng</th>${showSrc?'<th>Nguồn Phiếu Nhập</th>':''}</tr></thead>
+<tbody>${rows}</tbody>
+</table>
+<div class="signatures">
+  <div class="sig-box"><div class="title">Người Lập Phiếu</div><div class="name">${slip.createdBy||""}</div><div class="line">&nbsp;</div><div style="font-size:11px;color:#999">Ký & ghi rõ họ tên</div></div>
+  <div class="sig-box"><div class="title">${isDmg?"Người Xác Nhận":"Người Kiểm Đếm"}</div><div class="name">${slip.approvalLog?.find(l=>l.action==="in_review")?.by||""}</div><div class="line">&nbsp;</div><div style="font-size:11px;color:#999">Ký & ghi rõ họ tên</div></div>
+  <div class="sig-box"><div class="title">Người Duyệt${isDmg?" (Admin)":""}</div><div class="name">${slip.approvedBy||""}</div><div class="line">&nbsp;</div><div style="font-size:11px;color:#999">Ký & ghi rõ họ tên</div></div>
+</div>
+<div style="text-align:center;margin-top:30px"><button onclick="window.print()" style="padding:12px 32px;background:#3b82f6;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;font-weight:600">🖨️ In Phiếu</button></div>
+</body></html>`;
+  const w=window.open('','_blank','width=850,height=700');
+  w.document.write(html);w.document.close();
+}
+
+/* ═══ SHARED COMPONENTS ═══ */
+function StatusBadge({status}){const s=ASTATUS[status]||ASTATUS.pending;return<span className="badge" style={{background:`${s.c}18`,color:s.c}}>{s.i} {s.l}</span>;}
+function Toast({msg,type,onClose}){if(!msg)return null;return<div className="toast" style={{background:type==="error"?"#dc2626":type==="success"?"#059669":"#d97706",color:"#fff"}} onClick={onClose}>{msg}</div>;}
+function Lightbox({src,type,onClose}){if(!src)return null;return<div className="lightbox" onClick={onClose}>{type==="video"?<video src={src} controls autoPlay style={{maxWidth:"90vw",maxHeight:"90vh"}}/>:<img src={src}/>}</div>;}
+
+/* ═══ SLIP LINK (clickable slip number) ═══ */
+function SlipLink({slipNumber,openSlip,color}){
+  if(!slipNumber)return<span style={{color:"#64748b"}}>-</span>;
+  return<span onClick={e=>{e.stopPropagation();openSlip&&openSlip(slipNumber);}} style={{color:color||"#60a5fa",fontWeight:700,cursor:"pointer",textDecoration:"underline",textDecorationStyle:"dotted",textUnderlineOffset:3}} onMouseEnter={e=>e.target.style.opacity=0.7} onMouseLeave={e=>e.target.style.opacity=1}>{slipNumber}</span>;
+}
+
+/* ═══ SLIP DETAIL MODAL ═══ */
+function SlipDetailModal({slipNumber,D,onClose,openSlip}){
+  if(!slipNumber)return null;
+  const slip=[...D.importSlips.map(s=>({...s,slipType:"import"})),...D.exportSlips.map(s=>({...s,slipType:"export"})),...(D.damagedSlips||[]).map(s=>({...s,slipType:"damaged"}))].find(s=>s.slipNumber===slipNumber);
+  if(!slip)return<div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,.7)",zIndex:9998,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={onClose}>
+    <div style={{...S.card,width:400,textAlign:"center"}} onClick={e=>e.stopPropagation()}><p style={{fontSize:14}}>❌ Không tìm thấy phiếu: <b>{slipNumber}</b></p><button onClick={onClose} style={{...S.btn,background:"#374151",marginTop:12}}>Đóng</button></div></div>;
+  const sc=slip.slipType==="import"?"#06b6d4":slip.slipType==="damaged"?"#ef4444":"#f97316";
+  const si=slip.slipType==="import"?"📥":slip.slipType==="damaged"?"⚠️":"📤";
+  const sl=slip.slipType==="import"?"Phiếu Nhập":slip.slipType==="damaged"?"Phiếu VT Hỏng":"Phiếu Xuất";
+  const ep=EXP_PURPOSE[slip.purpose]||EXP_PURPOSE.general;
+  const dp=DMG_PURPOSE[slip.purpose];
+  /* Balance info: find all slips linked to this one */
+  const linkedImports=D.importSlips.filter(s=>s.linkedSlip===slipNumber);
+  const linkedExports=D.exportSlips.filter(s=>s.linkedSlips===slipNumber);
+  const linkedDamaged=(D.damagedSlips||[]).filter(s=>s.linkedSlip===slipNumber);
+  const totalLinkedIn=linkedImports.reduce((a,s)=>a+Number(s.quantity),0);
+  const totalLinkedOut=linkedExports.reduce((a,s)=>(s.items||[]).reduce((b,i)=>b+Number(i.quantity),0)+a,0);
+  const hasLinks=linkedImports.length>0||linkedExports.length>0||linkedDamaged.length>0;
+  return<div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,.7)",zIndex:9998,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={onClose}>
+    <div className="anim" style={{...S.card,width:680,maxHeight:"85vh",overflow:"auto",borderColor:sc,borderWidth:2,position:"relative"}} onClick={e=>e.stopPropagation()}>
+      <div style={{position:"absolute",top:12,right:12,display:"flex",gap:6}}>
+        <button onClick={()=>generateSlipPDF(slip,D)} style={{...S.btn,background:"#374151",padding:"6px 12px",fontSize:11}}>🖨️</button>
+        <button onClick={onClose} style={{...S.btn,background:"#374151",padding:"6px 12px",fontSize:11}}>✕</button>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
+        <div style={{width:44,height:44,borderRadius:10,background:`${sc}18`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>{si}</div>
+        <div><h3 style={{margin:0,fontSize:17,color:sc}}>{sl}: {slip.slipNumber}</h3>
+          <div style={{fontSize:12,color:"#94a3b8"}}>Ngày: {slip.date} | Người lập: {slip.createdBy}</div></div>
+        <StatusBadge status={slip.approvalStatus||"pending"}/>
+      </div>
+      {/* Content */}
+      <div style={{padding:14,background:"#0d1320",borderRadius:10,marginBottom:12}}>
+        {(slip.slipType==="import"||slip.slipType==="damaged")?<div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:10,fontSize:13}}>
+            <div><label style={{...S.lbl,fontSize:10}}>Tên VT</label><div style={{fontWeight:600}}>{slip.materialName||slip.name||"-"}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>NCC</label><div>{slip.supplier||"-"}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>SL</label><div style={{fontWeight:800,color:sc,fontSize:16}}>{slip.quantity}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>Phiếu LK</label><div>{slip.linkedSlip?<SlipLink slipNumber={slip.linkedSlip} openSlip={openSlip}/>:"-"}</div></div>
+          </div>
+          {slip.slipType==="damaged"&&dp&&<div style={{marginTop:8,fontSize:12}}><span className="badge" style={{background:`${dp.c}18`,color:dp.c}}>{dp.l}</span></div>}
+        </div>:<div>
+          {slip.productName&&<div style={{marginBottom:8}}><span style={{fontWeight:700,color:"#a78bfa"}}>🏭 {slip.productName} ×{slip.productQty}</span></div>}
+          <div style={{marginBottom:6}}><span className="badge" style={{background:`${ep.c}18`,color:ep.c}}>{ep.i} {ep.l}</span>
+            {slip.linkedSlips&&<span style={{marginLeft:10,fontSize:12}}>Phiếu LK: <SlipLink slipNumber={slip.linkedSlips} openSlip={openSlip}/></span>}</div>
+          {(slip.items||[]).map((it,i)=><div key={i} style={{padding:6,background:"#111827",borderRadius:6,marginBottom:3,fontSize:12}}>
+            <span style={{fontWeight:600}}>● {it.materialName||it.name||"-"}</span> — SL: <b>{it.quantity}</b>
+            {it.sourceAllocations?.length>0&&<span style={{color:"#06b6d4",marginLeft:8}}>[{it.sourceAllocations.map(sa=>sa.importSlipNumber+":"+sa.quantity).join(", ")}]</span>}
+          </div>)}
+        </div>}
+        {slip.note&&<div style={{marginTop:8,fontSize:12,color:"#94a3b8"}}>📝 {slip.note}</div>}
+        {slip.images?.length>0&&<div style={{marginTop:8}}><FileThumbs files={slip.images} canRemove={false}/></div>}
+      </div>
+      {/* Balance: linked slips */}
+      {(()=>{
+        const isExp=slip.slipType==="export";
+        const needsBal=isExp&&(EXP_PURPOSE[slip.purpose]||{}).bal;
+        const totalOut=isExp?(slip.items||[]).reduce((a,i)=>a+Number(i.quantity),0):0;
+        const totalDmgLinked=linkedDamaged.reduce((a,s)=>a+Number(s.quantity),0);
+        const totalBal=totalLinkedIn+totalDmgLinked;
+        const isBalanced=totalBal>=totalOut;
+        return<>
+          {needsBal&&<div style={{padding:12,borderRadius:10,marginBottom:12,background:isBalanced?"#10b98112":"#f59e0b12",border:`1px solid ${isBalanced?"#10b98140":"#f59e0b40"}`}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <h4 style={{margin:0,fontSize:14,color:isBalanced?"#34d399":"#f59e0b"}}>{isBalanced?"✅ Bù trừ cân bằng":"⚠️ Bù trừ chưa đủ"}</h4>
+              <div style={{fontSize:13,fontWeight:700,color:isBalanced?"#34d399":"#f59e0b"}}>{totalBal} / {totalOut}</div>
+            </div>
+            <div style={{marginTop:8,height:6,background:"#1a2744",borderRadius:3,overflow:"hidden"}}>
+              <div style={{height:"100%",background:isBalanced?"#10b981":"#f59e0b",borderRadius:3,width:`${Math.min(100,totalOut>0?totalBal/totalOut*100:0)}%`,transition:"width .3s"}}/>
+            </div>
+            <div style={{display:"flex",justifyContent:"space-between",marginTop:6,fontSize:11,color:"#94a3b8"}}>
+              <span>Xuất: <b style={{color:"#f97316"}}>{totalOut}</b></span>
+              <span>Nhập LK: <b style={{color:"#06b6d4"}}>{totalLinkedIn}</b></span>
+              <span>Hỏng LK: <b style={{color:"#ef4444"}}>{totalDmgLinked}</b></span>
+              {!isBalanced&&<span style={{color:"#f59e0b"}}>Thiếu: <b>{totalOut-totalBal}</b></span>}
+            </div>
+          </div>}
+          {hasLinks&&<div style={{padding:12,background:"#0f172a",borderRadius:10,marginBottom:12,border:"1px solid #3b82f630"}}>
+            <h4 style={{margin:"0 0 10px",fontSize:13,color:"#60a5fa"}}>🔗 Phiếu liên kết</h4>
+            {linkedImports.length>0&&<div style={{marginBottom:8}}>
+              <div style={{fontSize:11,fontWeight:600,color:"#06b6d4",marginBottom:4}}>📥 Phiếu nhập liên kết ({linkedImports.length}):</div>
+              {linkedImports.map(s=><div key={s.id} style={{fontSize:12,padding:"4px 8px",background:"#06b6d410",borderRadius:4,marginBottom:2}}>
+                <SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#06b6d4"/> — {s.materialName||s.name} × <b>{s.quantity}</b> <StatusBadge status={s.approvalStatus||"pending"}/>
+              </div>)}
+              <div style={{fontSize:11,color:"#06b6d4",fontWeight:600}}>Tổng nhập: {totalLinkedIn}</div>
+            </div>}
+            {linkedExports.length>0&&<div style={{marginBottom:8}}>
+              <div style={{fontSize:11,fontWeight:600,color:"#f97316",marginBottom:4}}>📤 Phiếu xuất liên kết ({linkedExports.length}):</div>
+              {linkedExports.map(s=><div key={s.id} style={{fontSize:12,padding:"4px 8px",background:"#f9731610",borderRadius:4,marginBottom:2}}>
+                <SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#f97316"/> — {(s.items||[]).map(i=>(i.materialName||i.name)+"×"+i.quantity).join(", ")} <StatusBadge status={s.approvalStatus||"pending"}/>
+              </div>)}
+            </div>}
+            {linkedDamaged.length>0&&<div>
+              <div style={{fontSize:11,fontWeight:600,color:"#ef4444",marginBottom:4}}>⚠️ Phiếu hỏng liên kết ({linkedDamaged.length}):</div>
+              {linkedDamaged.map(s=><div key={s.id} style={{fontSize:12,padding:"4px 8px",background:"#ef444410",borderRadius:4,marginBottom:2}}>
+                <SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#ef4444"/> — {s.materialName||s.name} × <b>{s.quantity}</b>
+              </div>)}
+            </div>}
+          </div>}
+        </>;
+      })()}
+      {/* Approval log */}
+      {slip.approvalLog?.length>0&&<div style={{padding:12,background:"#0d1320",borderRadius:10}}>
+        <h4 style={{margin:"0 0 8px",fontSize:12,color:"#94a3b8"}}>📜 Lịch sử duyệt</h4>
+        {slip.approvalLog.map((lg,i)=><div key={i} style={{fontSize:11,padding:"4px 8px",borderLeft:`3px solid ${ASTATUS[lg.action]?.c||"#94a3b8"}`,marginBottom:4,background:`${ASTATUS[lg.action]?.c||"#94a3b8"}08`,borderRadius:"0 4px 4px 0"}}>
+          <span style={{fontWeight:600,color:ASTATUS[lg.action]?.c}}>{ASTATUS[lg.action]?.i} {ASTATUS[lg.action]?.l}</span> — {lg.by} ({lg.at})
+          {lg.note&&<span style={{color:"#94a3b8",marginLeft:6}}>"{lg.note}"</span>}
+        </div>)}
+      </div>}
+    </div>
+  </div>;
+}
+
+function FileThumbs({files,onRemove,canRemove=true}){
+  const[lb,setLb]=useState(null);
+  if(!files||files.length===0)return<span style={{fontSize:12,color:"#64748b"}}>-</span>;
+  return<><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{files.map((f,i)=>{
+    const isVid=f.originalName?.match(/\.(mp4|webm|mov|avi)$/i)||f.path?.match(/\.(mp4|webm|mov|avi)$/i);
+    return<div key={i} style={{position:"relative"}}>{isVid?<video src={f.path} className="img-thumb" onClick={()=>setLb({src:f.path,type:"video"})}/>:<img src={f.path} className="img-thumb" onClick={()=>setLb({src:f.path,type:"image"})}/>}
+      {canRemove&&onRemove&&<button onClick={e=>{e.stopPropagation();onRemove(i);}} style={{position:"absolute",top:-5,right:-5,width:20,height:20,borderRadius:10,background:"#ef4444",color:"#fff",border:"none",cursor:"pointer",fontSize:10,padding:0}}>✕</button>}
+    </div>;})}</div>{lb&&<Lightbox src={lb.src} type={lb.type} onClose={()=>setLb(null)}/>}</>;
+}
+function FileUpload({files,setFiles,label}){
+  const[upl,setUpl]=useState(false);
+  const hc=async e=>{const sel=Array.from(e.target.files);if(!sel.length)return;setUpl(true);const r=await API.upload(sel);if(r.ok&&r.files)setFiles(p=>[...(p||[]),...r.files]);setUpl(false);e.target.value='';};
+  const hr=async i=>{const f=files[i];if(f?.filename)await API.deleteFile(f.filename);setFiles(p=>p.filter((_,j)=>j!==i));};
+  return<div><label style={S.lbl}>{label||"Ảnh / Video"}</label>
+    <div style={{display:"flex",alignItems:"center",gap:10}}>
+      <label style={{...S.btn,background:"#374151",padding:"8px 16px",fontSize:12,cursor:"pointer"}}>📎 Chọn file<input type="file" accept="image/*,video/*" multiple onChange={hc} style={{display:"none"}}/></label>
+      {upl&&<span style={{fontSize:12,color:"#f59e0b"}}>⏳ Đang tải...</span>}
+      <span style={{fontSize:11,color:"#64748b"}}>{files?.length||0} file</span>
+    </div>{files?.length>0&&<div style={{marginTop:8}}><FileThumbs files={files} onRemove={hr}/></div>}
+  </div>;
+}
+
+/* ═══ CASCADE SELECT ═══ */
+function CascadeSelect({materials,types,value,onChange}){
+  const[n,setN]=useState(value?.materialName||value?.name||"");
+  const[su,setSu]=useState(value?.supplier||"");
+  const[mo,setMo]=useState(value?.model||"");
+  const[sk,setSk]=useState(value?.sku||"");
+  const f=materials.filter(m=>types.includes(m.type));
+  const TI={main:{label:"🔧 Vật Tư Chính",o:0},sub:{label:"🔩 Vật Tư Phụ",o:1},semi:{label:"📋 Bán Thành Phẩm",o:2},finished:{label:"✅ Thành Phẩm",o:3}};
+  const namesByType=useMemo(()=>{const g={};types.forEach(t=>{const ns=[...new Set(f.filter(m=>m.type===t).map(m=>m.name))].sort();if(ns.length>0)g[t]=ns;});return g;},[f,types]);
+  const sups=n?[...new Set(f.filter(m=>m.name===n).map(m=>m.supplier))].sort():[];
+  const mods=n?[...new Set(f.filter(m=>m.name===n&&(!su||m.supplier===su)).map(m=>m.model))].sort():[];
+  const skus=n?[...new Set(f.filter(m=>m.name===n&&(!su||m.supplier===su)&&(!mo||m.model===mo)).map(m=>m.sku))].sort():[];
+  useEffect(()=>{if(sups.length===1&&!su)setSu(sups[0]);},[sups.length]);
+  useEffect(()=>{if(mods.length===1&&!mo)setMo(mods[0]);},[mods.length]);
+  useEffect(()=>{if(skus.length===1&&!sk)setSk(skus[0]);},[skus.length]);
+  useEffect(()=>{
+    const m=f.find(x=>x.name===n&&(!su||x.supplier===su)&&(!mo||x.model===mo)&&(!sk||x.sku===sk));
+    if(m)onChange({materialId:m.id,materialName:m.name,name:m.name,supplier:m.supplier,model:m.model,sku:m.sku});
+  },[n,su,mo,sk]);
+  const multi=Object.keys(namesByType).length>1;
+  return<div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:10}}>
+    <div><label style={S.lbl}>Tên VT *</label><select style={S.sel} value={n} onChange={e=>{setN(e.target.value);setSu("");setMo("");setSk("");}}>
+      <option value="">-- Chọn vật tư --</option>
+      {multi?Object.entries(namesByType).sort((a,b)=>(TI[a[0]]?.o||0)-(TI[b[0]]?.o||0)).map(([t,ns])=>
+        <optgroup key={t} label={TI[t]?.label||t}>{ns.map(x=><option key={x} value={x}>{x}</option>)}</optgroup>)
+      :Object.values(namesByType).flat().sort().map(x=><option key={x} value={x}>{x}</option>)}
+    </select></div>
+    <div><label style={S.lbl}>NCC</label><select style={S.sel} value={su} disabled={!n} onChange={e=>{setSu(e.target.value);setMo("");setSk("");}}>
+      <option value="">{!n?"Chọn tên VT trước":"-- Chọn --"}</option>{sups.map(x=><option key={x} value={x}>{x||"(Trống)"}</option>)}</select></div>
+    <div><label style={S.lbl}>Model</label><select style={S.sel} value={mo} disabled={!n} onChange={e=>{setMo(e.target.value);setSk("");}}>
+      <option value="">{!n?"Chọn tên VT trước":"-- Chọn --"}</option>{mods.map(x=><option key={x} value={x}>{x||"(Trống)"}</option>)}</select></div>
+    <div><label style={S.lbl}>SKU</label><select style={S.sel} value={sk} disabled={!n} onChange={e=>setSk(e.target.value)}>
+      <option value="">{!n?"Chọn tên VT trước":"-- Chọn --"}</option>{skus.map(x=><option key={x} value={x}>{x||"(Trống)"}</option>)}</select></div>
+  </div>;
+}
+
+/* ═══ LOGIN ═══ */
+function Login({onLogin,error}){
+  const[f,setF]=useState({username:"",password:""});
+  return<div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"linear-gradient(135deg,#0a0e1a,#1a1040,#0a0e1a)"}}>
+    <div className="anim" style={{...S.card,width:440,padding:44,textAlign:"center"}}>
+      <div style={{width:64,height:64,borderRadius:16,background:"linear-gradient(135deg,#3b82f6,#8b5cf6)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px",fontSize:26,fontWeight:700}}>VT</div>
+      <h2 style={{margin:"0 0 8px",fontSize:24,background:"linear-gradient(90deg,#60a5fa,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Quản Lý Vật Tư & Sản Xuất</h2>
+      <p style={{color:"#64748b",fontSize:13,margin:"0 0 32px"}}>Đăng nhập để tiếp tục</p>
+      {error&&<div style={{background:"#fef2f2",color:"#dc2626",padding:12,borderRadius:8,marginBottom:16,fontSize:13}}>{error}</div>}
+      <div style={{marginBottom:18,textAlign:"left"}}><label style={S.lbl}>Tên đăng nhập</label><input style={S.inp} value={f.username} onChange={e=>setF(p=>({...p,username:e.target.value}))} onKeyDown={e=>e.key==="Enter"&&onLogin(f)}/></div>
+      <div style={{marginBottom:28,textAlign:"left"}}><label style={S.lbl}>Mật khẩu</label><input style={S.inp} type="password" value={f.password} onChange={e=>setF(p=>({...p,password:e.target.value}))} onKeyDown={e=>e.key==="Enter"&&onLogin(f)}/></div>
+      <button onClick={()=>onLogin(f)} style={{...S.btn,width:"100%",background:"linear-gradient(135deg,#3b82f6,#8b5cf6)",padding:14,fontSize:15}}>Đăng Nhập</button>
+      <div style={{marginTop:28,padding:18,background:"#0d1320",borderRadius:10,textAlign:"left"}}>
+        <p style={{fontSize:11,color:"#64748b",margin:"0 0 8px",fontWeight:700,textTransform:"uppercase"}}>Tài khoản mẫu:</p>
+        <table style={{width:"100%",fontSize:12,color:"#94a3b8"}}><tbody>
+          <tr><td style={{padding:"3px 0"}}><b style={{color:"#a78bfa"}}>admin</b>/admin123</td><td>Quản trị</td></tr>
+          <tr><td><b style={{color:"#34d399"}}>nhapkho</b>/nhap123</td><td>Nhập kho</td></tr>
+          <tr><td><b style={{color:"#fdba74"}}>xuatkho</b>/xuat123</td><td>Xuất kho</td></tr>
+          <tr><td><b style={{color:"#c084fc"}}>audit</b>/audit123</td><td>Kiểm đếm</td></tr>
+          <tr><td><b style={{color:"#94a3b8"}}>viewer</b>/view123</td><td>Chỉ xem</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ═══ DASHBOARD ═══ */
+function Dashboard({D,openSlip}){
+  const[sTab,setSTab]=useState("main");
+  const allTypes=["main","sub","semi","finished"];
+  const pend=[...D.importSlips,...D.exportSlips,...(D.damagedSlips||[])].filter(s=>!s.approvalStatus||s.approvalStatus==="pending"||s.approvalStatus==="in_review").length;
+  const appr=[...D.importSlips,...D.exportSlips,...(D.damagedSlips||[])].filter(s=>s.approvalStatus==="approved").length;
+  const stats=[
+    {l:"VT Chính",v:D.materials.filter(m=>m.type==="main").length,c:"#3b82f6",i:"🔧"},
+    {l:"VT Phụ",v:D.materials.filter(m=>m.type==="sub").length,c:"#10b981",i:"🔩"},
+    {l:"BTP",v:D.materials.filter(m=>m.type==="semi").length,c:"#f59e0b",i:"📋"},
+    {l:"Thành Phẩm",v:D.materials.filter(m=>m.type==="finished").length,c:"#8b5cf6",i:"✅"},
+    {l:"Phiếu Nhập",v:D.importSlips.length,c:"#06b6d4",i:"📥"},{l:"Phiếu Xuất",v:D.exportSlips.length,c:"#f97316",i:"📤"},
+    {l:"Chờ Duyệt",v:pend,c:"#eab308",i:"⏳"},{l:"Đã Duyệt",v:appr,c:"#10b981",i:"✅"},
+    {l:"VT Hỏng",v:D.damagedSlips.length,c:"#ef4444",i:"⚠️"},
+  ];
+  const mats=D.materials.filter(m=>m.type===sTab);
+  const dmgByMat={};D.damagedSlips.forEach(s=>{const k=s.materialId||s.materialName;dmgByMat[k]=(dmgByMat[k]||0)+Number(s.quantity);});
+  return<div className="anim">
+    <h2 style={{margin:"0 0 24px",fontSize:22,fontWeight:700}}>📊 Dashboard</h2>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:12,marginBottom:28}}>
+      {stats.map((s,i)=><div key={i} style={{...S.card,padding:14,display:"flex",alignItems:"center",gap:10,marginBottom:0}}>
+        <div style={{width:40,height:40,borderRadius:10,background:`${s.c}18`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>{s.i}</div>
+        <div><div style={{fontSize:22,fontWeight:800,color:s.c,lineHeight:1}}>{s.v}</div><div style={{fontSize:10,color:"#94a3b8",marginTop:2}}>{s.l}</div></div>
+      </div>)}
+    </div>
+    {/* Stock by type tabs */}
+    <div style={S.card}>
+      <h3 style={{margin:"0 0 14px",fontSize:15,color:"#60a5fa"}}>📦 Tồn Kho Theo Loại</h3>
+      <div style={{display:"flex",gap:6,marginBottom:16}}>
+        {allTypes.map(t=><button key={t} onClick={()=>setSTab(t)} style={{...S.btn,padding:"8px 16px",fontSize:12,background:sTab===t?TYPE_COLORS[t]:"transparent",border:`1px solid ${sTab===t?TYPE_COLORS[t]:"#2d3f5f"}`,color:sTab===t?"#fff":"#94a3b8"}}>{TYPE_ICONS[t]} {TYPE_LABELS[t]} ({D.materials.filter(m=>m.type===t).length})</button>)}
+        <button onClick={()=>setSTab("damaged")} style={{...S.btn,padding:"8px 16px",fontSize:12,background:sTab==="damaged"?"#ef4444":"transparent",border:`1px solid ${sTab==="damaged"?"#ef4444":"#2d3f5f"}`,color:sTab==="damaged"?"#fff":"#94a3b8"}}>⚠️ Hư Hỏng ({D.damagedSlips.length})</button>
+      </div>
+      {sTab==="damaged"?<div style={{maxHeight:350,overflow:"auto"}}><table style={S.tbl}><thead><tr><th style={S.th}>Phiếu</th><th style={S.th}>Tên VT</th><th style={S.th}>SL Hỏng</th><th style={S.th}>Mục đích</th><th style={S.th}>Ngày</th></tr></thead><tbody>
+        {D.damagedSlips.length===0?<tr><td colSpan={5} style={{...S.td,textAlign:"center",color:"#64748b",padding:30}}>✅ Không có VT hỏng</td></tr>
+        :D.damagedSlips.slice().reverse().map(s=><tr key={s.id}><td style={S.td}><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#ef4444"/></td>
+          <td style={{...S.td,fontWeight:600}}>{s.materialName||s.name}</td>
+          <td style={{...S.td,fontWeight:700,color:"#ef4444"}}>{s.quantity}</td>
+          <td style={S.td}>{{nhap_kho:"Nhập kho",tra_nsx:"Trả NSX",tieu_huy:"Tiêu hủy"}[s.purpose]||"-"}</td>
+          <td style={S.td}>{s.date}</td></tr>)}
+      </tbody></table></div>
+      :<div style={{maxHeight:350,overflow:"auto"}}><table style={S.tbl}><thead><tr><th style={S.th}>Tên VT</th><th style={S.th}>Model</th><th style={S.th}>SKU</th><th style={S.th}>NCC</th><th style={S.th}>Tồn Kho</th><th style={S.th}>Hỏng</th></tr></thead><tbody>
+        {(()=>{const rows=mats.filter(m=>{const s=stockOf(m.id,D);const dmg=dmgByMat[m.id]||0;return s!==0||dmg>0;});
+          return rows.length===0?<tr><td colSpan={6} style={{...S.td,textAlign:"center",color:"#64748b",padding:30}}>Không có VT có số lượng tồn kho</td></tr>
+          :rows.map(m=>{const s=stockOf(m.id,D);const dmg=dmgByMat[m.id]||0;return<tr key={m.id}>
+            <td style={{...S.td,fontWeight:600,color:TYPE_COLORS[sTab]}}>{m.name}</td>
+            <td style={S.td}>{m.model||"-"}</td><td style={S.td}>{m.sku||"-"}</td><td style={S.td}>{m.supplier||"-"}</td>
+            <td style={{...S.td,fontWeight:800,fontSize:16,color:s<0?"#ef4444":s===0?"#64748b":s<5?"#eab308":"#34d399"}}>{s}</td>
+            <td style={{...S.td,fontWeight:600,color:dmg>0?"#ef4444":"#64748b"}}>{dmg>0?dmg:"-"}</td>
+          </tr>;});})()}
+      </tbody></table></div>}
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+      <div style={S.card}><h3 style={{margin:"0 0 14px",fontSize:15,color:"#c084fc"}}>📋 Hoạt Động Gần Đây</h3>
+        {[...D.importSlips,...D.exportSlips].slice(-8).reverse().map(s=>{
+          const itemNames=s.type==="import"?(s.materialName||s.name||""):((s.items||[]).map(i=>i.materialName||i.name).filter(Boolean).join(", ")||s.productName||"");
+          return<div key={s.id} style={{padding:8,background:"#0d1320",borderRadius:6,marginBottom:6,display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:12}}>
+            <div><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color={s.type==="import"?"#06b6d4":"#f97316"}/>
+              <span style={{color:"#94a3b8",marginLeft:8}}>{itemNames.substring(0,30)}{itemNames.length>30?"...":""}</span>
+              <span style={{color:"#64748b",marginLeft:8}}>{s.date}</span></div>
+            <StatusBadge status={s.approvalStatus||"pending"}/>
+          </div>;
+        })}
+        {D.importSlips.length===0&&D.exportSlips.length===0&&<p style={{fontSize:12,color:"#64748b",textAlign:"center",padding:20}}>Chưa có</p>}
+      </div>
+      <div style={S.card}><h3 style={{margin:"0 0 14px",fontSize:15,color:"#f59e0b"}}>⚠️ Cảnh Báo Nhanh</h3>
+        {(()=>{const w=[];D.materials.forEach(m=>{const s=stockOf(m.id,D);if(s<0)w.push({t:"error",m:`${m.name}: tồn kho ÂM (${s})`});else if(s<5&&s>0&&(m.type==="main"||m.type==="sub"))w.push({t:"warn",m:`${m.name}: tồn thấp (${s})`});});
+          D.exportSlips.filter(s=>(EXP_PURPOSE[s.purpose]||{}).bal&&s.approvalStatus==="approved").forEach(sl=>{
+            const totalOut=(sl.items||[]).reduce((a,i)=>a+Number(i.quantity),0);
+            const lkIn=D.importSlips.filter(i=>i.linkedSlip===sl.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+            const lkDmg=(D.damagedSlips||[]).filter(i=>i.linkedSlip===sl.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+            if(lkIn+lkDmg<totalOut)w.push({t:"warn",m:`${sl.slipNumber}: bù trừ thiếu (${lkIn+lkDmg}/${totalOut})`});
+          });
+          if(w.length===0)return<div style={{textAlign:"center",padding:20}}><span style={{fontSize:28}}>✅</span><div style={{fontSize:13,color:"#34d399",marginTop:8}}>Không có cảnh báo</div></div>;
+          return w.slice(0,8).map((x,i)=><div key={i} style={{padding:8,background:x.t==="error"?"#ef444410":"#f59e0b10",borderRadius:6,marginBottom:4,borderLeft:`3px solid ${x.t==="error"?"#ef4444":"#f59e0b"}`,fontSize:12,color:x.t==="error"?"#fca5a5":"#fde047"}}>{x.t==="error"?"❌":"⚠️"} {x.m}</div>);
+        })()}
+      </div>
+    </div>
+    <div style={{marginTop:8}}><a href="/api/backup" download style={{...S.btn,background:"#374151",textDecoration:"none",display:"inline-flex",alignItems:"center",gap:6,padding:"10px 20px",fontSize:12}}>💾 Tải Backup</a></div>
+  </div>;
+}
+
+/* ═══ MATERIAL MGMT ═══ */
+function MatMgmt({D,save,hp}){
+  const[tab,setTab]=useState("main");const[show,setShow]=useState(false);const[edit,setEdit]=useState(null);
+  const[f,setF]=useState({name:"",model:"",sku:"",supplier:"",note:"",components:[],images:[]});
+  const mainM=D.materials.filter(m=>m.type==="main"),subM=D.materials.filter(m=>m.type==="sub"),semiM=D.materials.filter(m=>m.type==="semi");
+  const isCmp=tab==="semi"||tab==="finished";const list=D.materials.filter(m=>m.type===tab);
+  const tabs=[{id:"main",l:"VT Chính",c:"#3b82f6",i:"🔧"},{id:"sub",l:"VT Phụ",c:"#10b981",i:"🔩"},{id:"semi",l:"BTP",c:"#f59e0b",i:"📋"},{id:"finished",l:"Thành Phẩm",c:"#8b5cf6",i:"✅"}];
+  const cc=tabs.find(t=>t.id===tab)?.c||"#3b82f6";
+  const reset=()=>{setF({name:"",model:"",sku:"",supplier:"",note:"",components:[],images:[]});setEdit(null);setShow(false);};
+  const doSave=()=>{if(!f.name.trim())return alert("Nhập tên VT!");let u;if(edit)u=D.materials.map(m=>m.id===edit.id?{...f,id:edit.id,type:tab}:m);else u=[...D.materials,{...f,id:uid(),type:tab,createdAt:ddmmyyyy()}];save({...D,materials:u});reset();};
+  const del=id=>{if(!confirm("Xóa?"))return;save({...D,materials:D.materials.filter(m=>m.id!==id)});};
+  return<div className="anim">
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+      <h2 style={{margin:0,fontSize:22,fontWeight:700}}>📦 Mã Vật Tư</h2>
+      {hp("edit")&&<button onClick={()=>{reset();setShow(true);}} style={{...S.btn,background:`linear-gradient(135deg,${cc},${cc}cc)`}}>+ Tạo Mã VT</button>}
+    </div>
+    <div style={{display:"flex",gap:6,marginBottom:20}}>{tabs.map(t=><button key={t.id} onClick={()=>{setTab(t.id);setShow(false);}} style={{...S.btn,padding:"10px 18px",fontSize:13,background:tab===t.id?t.c:"transparent",border:`1px solid ${tab===t.id?t.c:"#2d3f5f"}`,color:tab===t.id?"#fff":"#94a3b8"}}>{t.i} {t.l}</button>)}</div>
+    {show&&<div className="anim" style={{...S.card,borderColor:cc,borderWidth:2}}>
+      <h3 style={{margin:"0 0 18px",fontSize:16,color:cc}}>{edit?"✏️ Sửa":"➕ Tạo"} {tabs.find(t=>t.id===tab)?.l}</h3>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:16}}>
+        <div><label style={S.lbl}>Tên *</label><input style={S.inp} value={f.name} onChange={e=>setF(x=>({...x,name:e.target.value}))}/></div>
+        <div><label style={S.lbl}>Model</label><input style={S.inp} value={f.model} onChange={e=>setF(x=>({...x,model:e.target.value}))}/></div>
+        <div><label style={S.lbl}>SKU</label><input style={S.inp} value={f.sku} onChange={e=>setF(x=>({...x,sku:e.target.value}))}/></div>
+        <div><label style={S.lbl}>NCC</label><input style={S.inp} value={f.supplier} onChange={e=>setF(x=>({...x,supplier:e.target.value}))}/></div>
+        <div style={{gridColumn:"span 2"}}><label style={S.lbl}>Ghi chú</label><input style={S.inp} value={f.note} onChange={e=>setF(x=>({...x,note:e.target.value}))}/></div>
+      </div>
+      {isCmp&&<div style={{marginBottom:16,padding:14,background:"#0d1320",borderRadius:10,border:`1px solid ${cc}30`}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}><label style={{...S.lbl,margin:0,color:cc}}>Thành phần (SL/1 đơn vị)</label>
+        <button onClick={()=>setF(x=>({...x,components:[...x.components,{materialId:"",quantity:1}]}))} style={{...S.btn,background:cc,padding:"6px 14px",fontSize:12}}>+ Thêm</button></div>
+        {f.components.length===0&&<p style={{fontSize:12,color:"#64748b",textAlign:"center",padding:8}}>Chưa có</p>}
+        {f.components.map((c,i)=><div key={i} style={{display:"flex",gap:8,marginBottom:6,alignItems:"flex-end"}}>
+          <select style={{...S.sel,flex:3}} value={c.materialId} onChange={e=>{const cs=[...f.components];cs[i]={...cs[i],materialId:e.target.value};setF(x=>({...x,components:cs}));}}>
+            <option value="">-- Chọn --</option>
+            {tab==="finished"&&semiM.length>0&&<optgroup label="📋 BTP">{semiM.map(m=><option key={m.id} value={m.id}>{m.name}{"  ┃  "+(m.model||"--")+"  ┃  "+(m.sku||"--")}</option>)}</optgroup>}
+            <optgroup label="🔧 VT Chính">{mainM.map(m=><option key={m.id} value={m.id}>{m.name}{"  ┃  "+(m.model||"--")+"  ┃  "+(m.sku||"--")}</option>)}</optgroup>
+            <optgroup label="🔩 VT Phụ">{subM.map(m=><option key={m.id} value={m.id}>{m.name}{"  ┃  "+(m.model||"--")+"  ┃  "+(m.sku||"--")}</option>)}</optgroup>
+          </select>
+          <input type="number" min="1" style={{...S.inp,flex:.7}} value={c.quantity} onChange={e=>{const cs=[...f.components];cs[i]={...cs[i],quantity:e.target.value};setF(x=>({...x,components:cs}));}}/>
+          <button onClick={()=>setF(x=>({...x,components:x.components.filter((_,j)=>j!==i)}))} style={{...S.btn,background:"#ef4444",padding:"10px 14px"}}>✕</button>
+        </div>)}
+      </div>}
+      <div style={{marginBottom:16}}><FileUpload files={f.images||[]} setFiles={fn=>{if(typeof fn==='function')setF(x=>({...x,images:fn(x.images||[])}));else setF(x=>({...x,images:fn}));}}/></div>
+      <div style={{display:"flex",gap:8}}><button onClick={doSave} style={{...S.btn,background:cc}}>💾 Lưu</button><button onClick={reset} style={{...S.btn,background:"#374151"}}>Hủy</button></div>
+    </div>}
+    <div style={S.card}><div style={{overflowX:"auto",maxHeight:500}}><table style={S.tbl}><thead><tr>
+      <th style={S.th}>#</th><th style={S.th}>Tên</th><th style={S.th}>Model</th><th style={S.th}>SKU</th><th style={S.th}>NCC</th>
+      {isCmp&&<th style={S.th}>Thành phần</th>}<th style={S.th}>Ảnh</th><th style={S.th}>Ghi chú</th>{hp("edit")&&<th style={S.th}></th>}
+    </tr></thead><tbody>
+      {list.length===0?<tr><td colSpan={9} style={{...S.td,textAlign:"center",color:"#64748b",padding:40}}>📭 Chưa có</td></tr>
+      :list.map((m,i)=><tr key={m.id}><td style={S.td}>{i+1}</td><td style={{...S.td,fontWeight:700,color:cc}}>{m.name}</td><td style={S.td}>{m.model||"-"}</td><td style={S.td}>{m.sku||"-"}</td><td style={S.td}>{m.supplier||"-"}</td>
+        {isCmp&&<td style={S.td}>{m.components?.map((c,j)=>{const mt=D.materials.find(x=>x.id===c.materialId);return mt?<div key={j} style={{fontSize:11,color:"#94a3b8"}}><span style={{color:mt.type==="main"?"#60a5fa":mt.type==="semi"?"#f59e0b":"#34d399"}}>●</span> {mt.type==="semi"?"[BTP] ":""}{mt.name} ×{c.quantity}</div>:null;})||"-"}</td>}
+        <td style={S.td}><FileThumbs files={m.images} canRemove={false}/></td><td style={S.td}>{m.note||"-"}</td>
+        {hp("edit")&&<td style={S.td}><div style={{display:"flex",gap:4}}>
+          <button onClick={()=>{setF({...m,images:m.images||[]});setEdit(m);setShow(true);setTab(m.type);}} style={{...S.btn,background:"#3b82f6",padding:"5px 12px",fontSize:12}}>✏️</button>
+          {hp("delete")&&<button onClick={()=>del(m.id)} style={{...S.btn,background:"#ef4444",padding:"5px 12px",fontSize:12}}>🗑</button>}
+        </div></td>}
+      </tr>)}
+    </tbody></table></div></div>
+  </div>;
+}
+
+/* ═══ IMPORT SLIP ═══ */
+function ImpMgmt({D,save,hp,user,openSlip}){
+  const[show,setShow]=useState(false);
+  const[f,setF]=useState({materialId:"",materialName:"",supplier:"",model:"",sku:"",quantity:"",linkedSlip:"",images:[]});
+  const[search,setSearch]=useState("");const[sug,setSug]=useState([]);
+  const genNum=()=>{const t=ddmmyy();return`N${String(D.importSlips.filter(s=>s.slipNumber?.endsWith(t)).length+1).padStart(3,"0")}-${t}`;};
+  const doSave=()=>{
+    if(!f.materialId)return alert("Chọn VT!");if(!f.quantity||Number(f.quantity)<=0)return alert("Nhập SL!");
+    const slip={id:uid(),slipNumber:genNum(),...f,quantity:Number(f.quantity),date:ddmmyyyy(),createdBy:user.name,type:"import",approvalStatus:"pending",approvalLog:[]};
+    save({...D,importSlips:[...D.importSlips,slip]});
+    setF({materialId:"",materialName:"",supplier:"",model:"",sku:"",quantity:"",linkedSlip:"",images:[]});setSearch("");setShow(false);
+  };
+  const del=id=>{if(!confirm("Xóa?"))return;save({...D,importSlips:D.importSlips.filter(s=>s.id!==id)});};
+  const ls=v=>{setSearch(v);setF(x=>({...x,linkedSlip:v}));if(v.length>=1){const all=[...D.exportSlips.map(s=>s.slipNumber),...D.importSlips.map(s=>s.slipNumber),...(D.damagedSlips||[]).map(s=>s.slipNumber)].filter(Boolean);setSug([...new Set(all.filter(s=>s.toLowerCase().includes(v.toLowerCase())))].slice(0,8));}else setSug([]);};
+  return<div className="anim">
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+      <h2 style={{margin:0,fontSize:22,fontWeight:700}}>📥 Phiếu Nhập</h2>
+      {hp("create_import")&&<button onClick={()=>setShow(!show)} style={{...S.btn,background:"linear-gradient(135deg,#06b6d4,#3b82f6)"}}>+ Tạo Phiếu</button>}
+    </div>
+    {show&&<div className="anim" style={{...S.card,borderColor:"#06b6d4",borderWidth:2}}>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+        <div><label style={S.lbl}>Số Phiếu</label><input style={S.ro} value={genNum()} readOnly/></div>
+        <div><label style={S.lbl}>Ngày</label><input style={S.ro} value={ddmmyyyy()} readOnly/></div>
+      </div>
+      <div style={{marginBottom:12}}><CascadeSelect materials={D.materials} types={["main","sub","semi","finished"]} value={f} onChange={d=>setF(x=>({...x,...d}))}/></div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:12}}>
+        <div><label style={S.lbl}>Số Lượng *</label><input type="number" min="1" style={S.inp} value={f.quantity} onChange={e=>setF(x=>({...x,quantity:e.target.value}))}/></div>
+        <div style={{position:"relative"}}><label style={S.lbl}>Phiếu LK</label><input style={S.inp} value={search} onChange={e=>ls(e.target.value)} placeholder="Mã phiếu..."/>
+          {sug.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:"#1a2744",border:"1px solid #2d3f5f",borderRadius:8,maxHeight:150,overflow:"auto",zIndex:10}}>
+            {sug.map(s=><div key={s} onClick={()=>{setSearch(s);setF(x=>({...x,linkedSlip:s}));setSug([]);}} style={{padding:"10px 14px",cursor:"pointer",fontSize:13,borderBottom:"1px solid #2d3f5f20"}} onMouseEnter={e=>e.target.style.background="#2d3f5f"} onMouseLeave={e=>e.target.style.background="transparent"}>📋 {s}</div>)}</div>}
+        </div>
+        <div><label style={S.lbl}>Người Nhập</label><input style={S.ro} value={user.name} readOnly/></div>
+      </div>
+      <div style={{marginBottom:16}}><FileUpload files={f.images||[]} setFiles={fn=>{if(typeof fn==='function')setF(x=>({...x,images:fn(x.images||[])}));else setF(x=>({...x,images:fn}));}}/></div>
+      <div style={{display:"flex",gap:8}}><button onClick={doSave} style={{...S.btn,background:"#06b6d4"}}>💾 Lưu</button><button onClick={()=>setShow(false)} style={{...S.btn,background:"#374151"}}>Hủy</button></div>
+    </div>}
+    <div style={S.card}><div style={{overflowX:"auto",maxHeight:500}}><table style={S.tbl}><thead><tr>
+      <th style={S.th}>Phiếu</th><th style={S.th}>Ngày</th><th style={S.th}>Tên VT</th><th style={S.th}>NCC</th><th style={S.th}>SL</th><th style={S.th}>Trạng thái</th><th style={S.th}>Phiếu LK</th><th style={S.th}>Ảnh</th><th style={S.th}>Người</th><th style={S.th}></th>
+    </tr></thead><tbody>
+      {D.importSlips.length===0?<tr><td colSpan={10} style={{...S.td,textAlign:"center",color:"#64748b",padding:40}}>📭 Chưa có</td></tr>
+      :D.importSlips.slice().reverse().map(s=><tr key={s.id}>
+        <td style={S.td}><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#06b6d4"/></td><td style={S.td}>{s.date}</td>
+        <td style={{...S.td,fontWeight:600}}>{s.materialName||s.name||"-"}</td><td style={S.td}>{s.supplier||"-"}</td>
+        <td style={{...S.td,fontWeight:800,color:"#34d399"}}>{s.quantity}</td>
+        <td style={S.td}><StatusBadge status={s.approvalStatus||"pending"}/></td>
+        <td style={S.td}><SlipLink slipNumber={s.linkedSlip} openSlip={openSlip} color="#f59e0b"/></td>
+        <td style={S.td}><FileThumbs files={s.images} canRemove={false}/></td>
+        <td style={S.td}>{s.createdBy}</td>
+        <td style={S.td}><div style={{display:"flex",gap:4}}>
+          <button onClick={()=>generateSlipPDF(s,D)} style={{...S.btn,background:"#374151",padding:"4px 10px",fontSize:11}}>🖨️</button>
+          {hp("delete")&&(!s.approvalStatus||s.approvalStatus==="pending")&&<button onClick={()=>del(s.id)} style={{...S.btn,background:"#ef4444",padding:"4px 10px",fontSize:11}}>🗑</button>}
+        </div></td>
+      </tr>)}
+    </tbody></table></div></div>
+  </div>;
+}
+
+/* ═══ EXPORT SLIP ═══ */
+function ExpMgmt({D,save,hp,user,openSlip}){
+  const[eType,setEType]=useState("simple");const[show,setShow]=useState(false);
+  const[f,setF]=useState({items:[{materialId:"",materialName:"",supplier:"",model:"",sku:"",quantity:"",sourceAllocations:[]}],purpose:"production",note:"",linkedSlips:"",images:[]});
+  const[pMat,setPMat]=useState(null);const[pQty,setPQty]=useState(1);
+  const[lkSearch,setLkSearch]=useState("");const[lkSug,setLkSug]=useState([]);
+  const genNum=()=>{const t=ddmmyy();return`X${String(D.exportSlips.filter(s=>s.slipNumber?.endsWith(t)).length+1).padStart(3,"0")}-${t}`;};
+  const onProd=d=>{const m=D.materials.find(x=>x.id===d.materialId);setPMat(m);if(m?.components){
+    const items=m.components.map(c=>{const cm=D.materials.find(x=>x.id===c.materialId);return{materialId:c.materialId,materialName:cm?.name||"",supplier:cm?.supplier||"",model:cm?.model||"",sku:cm?.sku||"",quantity:Number(c.quantity)*pQty,isLinked:true,sourceAllocations:[]};});
+    setF(x=>({...x,items,productMaterialId:m.id,productName:m.name}));}};
+  const updPQ=q=>{setPQty(q);if(pMat?.components)setF(x=>({...x,items:x.items.map(it=>{if(it.isLinked){const c=pMat.components.find(z=>z.materialId===it.materialId);return{...it,quantity:c?Number(c.quantity)*q:it.quantity};}return it;})}));};
+  const autoAlloc=(matId,qty)=>{const sources=stockByImport(matId,D);const allocs=[];let rem=Number(qty);for(const src of sources){if(rem<=0)break;const take=Math.min(rem,src.remaining);allocs.push({importSlipId:src.slipId,importSlipNumber:src.slipNumber,quantity:take});rem-=take;}return allocs;};
+  const updItem=(i,d)=>setF(x=>{const items=[...x.items];items[i]={...items[i],...d};if(items[i].materialId&&items[i].quantity){items[i].sourceAllocations=autoAlloc(items[i].materialId,items[i].quantity);}return{...x,items};});
+  const searchLk=v=>{setLkSearch(v);setF(x=>({...x,linkedSlips:v}));if(v.length>=1){const all=[...D.exportSlips.map(s=>s.slipNumber),...D.importSlips.map(s=>s.slipNumber),...(D.damagedSlips||[]).map(s=>s.slipNumber)].filter(Boolean);setLkSug([...new Set(all.filter(s=>s.toLowerCase().includes(v.toLowerCase())))].slice(0,8));}else setLkSug([]);};
+  const doSave=()=>{
+    const valid=f.items.filter(i=>i.materialId&&Number(i.quantity)>0);
+    if(valid.length===0)return alert("Chọn ít nhất 1 VT!");
+    for(const it of valid){const avail=stockOf(it.materialId,D);if(Number(it.quantity)>avail)return alert(`❌ Không đủ tồn kho!\n${it.materialName||"?"}: cần ${it.quantity}, tồn ${avail}`);}
+    const slip={id:uid(),slipNumber:genNum(),items:valid,purpose:f.purpose||"general",
+      productMaterialId:f.productMaterialId||null,productName:f.productName||null,productQty:eType==="product"?pQty:null,
+      linkedSlips:f.linkedSlips||"",note:f.note,date:ddmmyyyy(),createdBy:user.name,type:"export",exportType:eType,images:f.images||[],
+      approvalStatus:"pending",approvalLog:[]};
+    save({...D,exportSlips:[...D.exportSlips,slip]});
+    const ep=EXP_PURPOSE[f.purpose]||EXP_PURPOSE.general;
+    const totalQty=valid.reduce((a,i)=>a+Number(i.quantity),0);
+    if(ep.bal){
+      alert(`✅ Phiếu xuất đã tạo: ${slip.slipNumber}\n\n⚠️ NHẮC NHỞ BÙ TRỪ — Mục đích "${ep.l}"\n━━━━━━━━━━━━━━━━━━━\nTổng VT xuất: ${totalQty}\n\nSau khi hoàn thành, BẮT BUỘC tạo phiếu bù trừ:\n1. Phiếu NHẬP (kho chính) cho VT/sản phẩm hoàn thành\n2. Phiếu VT HỎNG cho VT bị hỏng trong quá trình\n\n→ Tất cả phiếu bù trừ phải ghi Phiếu LK = "${slip.slipNumber}"\n→ Tổng SL bù trừ phải ≥ ${totalQty} để cân bằng.`);
+    }
+    reset();
+  };
+  const reset=()=>{setF({items:[{materialId:"",materialName:"",supplier:"",model:"",sku:"",quantity:"",sourceAllocations:[]}],purpose:"production",note:"",linkedSlips:"",images:[]});setPMat(null);setPQty(1);setLkSearch("");setShow(false);};
+  const del=id=>{if(!confirm("Xóa?"))return;save({...D,exportSlips:D.exportSlips.filter(s=>s.id!==id)});};
+  /* Balance calc for ALL purposes */
+  const balanceOf=slip=>{
+    const totalOut=(slip.items||[]).reduce((a,i)=>a+Number(i.quantity),0);
+    const lkIn=D.importSlips.filter(s=>s.linkedSlip===slip.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+    const lkDmg=(D.damagedSlips||[]).filter(s=>s.linkedSlip===slip.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+    const ep=EXP_PURPOSE[slip.purpose]||EXP_PURPOSE.general;
+    return{totalOut,totalIn:lkIn+lkDmg,balanced:lkIn+lkDmg>=totalOut,needsBalance:ep.bal};
+  };
+  return<div className="anim">
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+      <h2 style={{margin:0,fontSize:22,fontWeight:700}}>📤 Phiếu Xuất</h2>
+      {hp("create_export")&&<button onClick={()=>setShow(!show)} style={{...S.btn,background:"linear-gradient(135deg,#f97316,#ef4444)"}}>+ Tạo Phiếu</button>}
+    </div>
+    {show&&<div className="anim" style={{...S.card,borderColor:"#f97316",borderWidth:2}}>
+      <div style={{display:"flex",gap:8,marginBottom:18}}>
+        <button onClick={()=>{setEType("simple");setPMat(null);}} style={{...S.btn,padding:"10px 18px",fontSize:13,background:eType==="simple"?"#f97316":"transparent",border:`2px solid ${eType==="simple"?"#f97316":"#2d3f5f"}`}}>📦 VT Chính/Phụ</button>
+        <button onClick={()=>setEType("product")} style={{...S.btn,padding:"10px 18px",fontSize:13,background:eType==="product"?"#8b5cf6":"transparent",border:`2px solid ${eType==="product"?"#8b5cf6":"#2d3f5f"}`}}>🏭 BTP/TP</button>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:14}}>
+        <div><label style={S.lbl}>Số Phiếu</label><input style={{...S.ro,color:"#f97316",fontWeight:700}} value={genNum()} readOnly/></div>
+        <div><label style={S.lbl}>Ngày</label><input style={S.ro} value={ddmmyyyy()} readOnly/></div>
+        <div><label style={S.lbl}>Người Xuất</label><input style={S.ro} value={user.name} readOnly/></div>
+      </div>
+      {/* Purpose & linked slip - shown for ALL types */}
+      <div style={{display:"grid",gridTemplateColumns:eType==="product"?"1fr":"1fr 1fr 1fr",gap:12,marginBottom:14}}>
+        {eType==="product"?<div style={{padding:16,background:"#1a0f2e",borderRadius:10,border:"1px solid #8b5cf630"}}>
+          <label style={{...S.lbl,color:"#a78bfa",marginBottom:12}}>🏭 Chọn BTP/TP</label>
+          <CascadeSelect materials={D.materials} types={["semi","finished"]} value={{}} onChange={onProd}/>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginTop:12}}>
+            <div><label style={S.lbl}>SL</label><input type="number" min="1" style={S.inp} value={pQty} onChange={e=>updPQ(Number(e.target.value))}/></div>
+            <div><label style={S.lbl}>Mục đích *</label><select style={S.sel} value={f.purpose} onChange={e=>setF(x=>({...x,purpose:e.target.value}))}>
+              {Object.entries(EXP_PURPOSE).filter(([k])=>k!=="general").map(([k,v])=><option key={k} value={k}>{v.i} {v.l}</option>)}</select></div>
+            <div style={{position:"relative"}}><label style={S.lbl}>Phiếu LK</label><input style={S.inp} value={lkSearch} onChange={e=>searchLk(e.target.value)} placeholder="Mã phiếu..."/>
+              {lkSug.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:"#1a2744",border:"1px solid #2d3f5f",borderRadius:8,maxHeight:150,overflow:"auto",zIndex:10}}>
+                {lkSug.map(s=><div key={s} onClick={()=>{setLkSearch(s);setF(x=>({...x,linkedSlips:s}));setLkSug([]);}} style={{padding:"8px 14px",cursor:"pointer",fontSize:12,borderBottom:"1px solid #2d3f5f20"}} onMouseEnter={e=>e.target.style.background="#2d3f5f"} onMouseLeave={e=>e.target.style.background="transparent"}>📋 {s}</div>)}</div>}
+            </div>
+          </div>
+        </div>:<>
+          <div><label style={S.lbl}>Mục đích *</label><select style={S.sel} value={f.purpose} onChange={e=>setF(x=>({...x,purpose:e.target.value}))}>
+            {Object.entries(EXP_PURPOSE).filter(([k])=>k!=="general").map(([k,v])=><option key={k} value={k}>{v.i} {v.l}</option>)}</select></div>
+          <div style={{position:"relative"}}><label style={S.lbl}>Phiếu LK</label><input style={S.inp} value={lkSearch} onChange={e=>searchLk(e.target.value)} placeholder="Mã phiếu liên kết..."/>
+            {lkSug.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:"#1a2744",border:"1px solid #2d3f5f",borderRadius:8,maxHeight:150,overflow:"auto",zIndex:10}}>
+              {lkSug.map(s=><div key={s} onClick={()=>{setLkSearch(s);setF(x=>({...x,linkedSlips:s}));setLkSug([]);}} style={{padding:"8px 14px",cursor:"pointer",fontSize:12,borderBottom:"1px solid #2d3f5f20"}} onMouseEnter={e=>e.target.style.background="#2d3f5f"} onMouseLeave={e=>e.target.style.background="transparent"}>📋 {s}</div>)}</div>}
+          </div>
+          <div><label style={S.lbl}>Ghi chú</label><input style={S.inp} value={f.note} onChange={e=>setF(x=>({...x,note:e.target.value}))}/></div>
+        </>}
+      </div>
+      {(EXP_PURPOSE[f.purpose]||{}).bal&&<div style={{padding:10,background:`${(EXP_PURPOSE[f.purpose]).c}12`,borderRadius:8,borderLeft:`4px solid ${(EXP_PURPOSE[f.purpose]).c}`,marginBottom:14,fontSize:12,color:`${(EXP_PURPOSE[f.purpose]).c}cc`}}>
+        {(EXP_PURPOSE[f.purpose]).i} <b>{(EXP_PURPOSE[f.purpose]).l}:</b> Sau khi tạo phiếu xuất, <b>bắt buộc</b> tạo phiếu <b>Nhập</b> (kho chính hoặc kho hỏng) với <b>Phiếu LK</b> = số phiếu xuất này. Tổng SL bù trừ phải cân bằng với tổng SL xuất.
+      </div>}
+      <div style={{marginBottom:14}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}><label style={{...S.lbl,margin:0}}>VT Xuất</label>
+        <button onClick={()=>setF(x=>({...x,items:[...x.items,{materialId:"",materialName:"",supplier:"",model:"",sku:"",quantity:"",isLinked:false,sourceAllocations:[]}]}))} style={{...S.btn,background:"#374151",padding:"6px 14px",fontSize:12}}>+ Thêm VT</button></div>
+        {f.items.map((it,i)=>{
+          const stk=it.materialId?stockOf(it.materialId,D):null;
+          const insufficient=stk!==null&&Number(it.quantity)>stk;
+          return<div key={i} style={{padding:12,background:"#0d1320",borderRadius:10,marginBottom:8,border:it.isLinked?"1px solid #8b5cf625":insufficient?"2px solid #ef4444":"1px solid #1e3a5f"}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
+              <span style={{fontSize:12,fontWeight:600,color:it.isLinked?"#a78bfa":"#94a3b8"}}>{it.isLinked?"🔗 Liên kết":`📦 #${i+1}`}{stk!==null&&<span style={{marginLeft:10,color:insufficient?"#ef4444":"#34d399"}}>Tồn: {stk}</span>}</span>
+              {!it.isLinked&&f.items.length>1&&<button onClick={()=>setF(x=>({...x,items:x.items.filter((_,j)=>j!==i)}))} style={{...S.btn,background:"#ef4444",padding:"3px 10px",fontSize:11}}>✕</button>}
+            </div>
+            {!it.isLinked?<CascadeSelect materials={D.materials} types={["main","sub"]} value={it} onChange={d=>updItem(i,d)}/>
+            :<div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8}}>
+              {["materialName","supplier","model","sku"].map(k=><div key={k}><label style={{...S.lbl,fontSize:10}}>{k==="materialName"?"Tên":k==="supplier"?"NCC":k.toUpperCase()}</label><input style={S.ro} value={it[k]||"-"} readOnly/></div>)}
+            </div>}
+            <div style={{marginTop:8,display:"flex",alignItems:"center",gap:8}}><label style={{...S.lbl,margin:0,fontSize:10}}>SL:</label>
+              <input type="number" min="0" style={{...S.inp,width:140,fontWeight:700,fontSize:15,borderColor:insufficient?"#ef4444":"#2d3f5f"}} value={it.quantity} onChange={e=>updItem(i,{quantity:e.target.value})}/></div>
+            {insufficient&&<div style={{marginTop:6,fontSize:11,color:"#ef4444",fontWeight:600}}>❌ Vượt quá tồn kho! Tồn: {stk}, cần: {it.quantity}</div>}
+            {it.sourceAllocations?.length>0&&<div style={{marginTop:10,padding:10,background:"#111827",borderRadius:8,border:"1px solid #2d3f5f"}}>
+              <div style={{fontSize:11,fontWeight:600,color:"#60a5fa",marginBottom:6}}>📋 Phân bổ từ phiếu nhập (FIFO):</div>
+              {it.sourceAllocations.map((sa,j)=><div key={j} style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,fontSize:12}}>
+                <span style={{color:"#06b6d4",fontWeight:600,minWidth:100}}>{sa.importSlipNumber}</span>
+                <input type="number" min="0" style={{...S.inp,width:80,padding:"4px 8px",fontSize:12,fontWeight:700}} value={sa.quantity}
+                  onChange={e=>{const allocs=[...(it.sourceAllocations||[])];allocs[j]={...allocs[j],quantity:Number(e.target.value)};const items=[...f.items];items[i]={...items[i],sourceAllocations:allocs};setF(x=>({...x,items}));}}/>
+                <span style={{fontSize:10,color:"#64748b"}}>/ còn: {(()=>{const src=stockByImport(it.materialId,D).find(s=>s.slipId===sa.importSlipId);return src?src.remaining:"?";})()}</span>
+              </div>)}
+              <div style={{fontSize:10,color:it.sourceAllocations.reduce((a,s)=>a+Number(s.quantity),0)===Number(it.quantity)?"#34d399":"#ef4444",marginTop:4}}>
+                Tổng phân bổ: {it.sourceAllocations.reduce((a,s)=>a+Number(s.quantity),0)} / {it.quantity}
+              </div>
+            </div>}
+          </div>;})}
+      </div>
+      {eType==="product"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+        <div><label style={S.lbl}>Ghi chú</label><input style={S.inp} value={f.note} onChange={e=>setF(x=>({...x,note:e.target.value}))}/></div>
+        <FileUpload files={f.images||[]} setFiles={fn=>{if(typeof fn==='function')setF(x=>({...x,images:fn(x.images||[])}));else setF(x=>({...x,images:fn}));}}/>
+      </div>}
+      {eType==="simple"&&<div style={{marginBottom:16}}><FileUpload files={f.images||[]} setFiles={fn=>{if(typeof fn==='function')setF(x=>({...x,images:fn(x.images||[])}));else setF(x=>({...x,images:fn}));}}/></div>}
+      <div style={{display:"flex",gap:8}}><button onClick={doSave} style={{...S.btn,background:"#f97316"}}>💾 Lưu</button><button onClick={reset} style={{...S.btn,background:"#374151"}}>Hủy</button></div>
+    </div>}
+    <div style={S.card}><div style={{overflowX:"auto",maxHeight:500}}><table style={S.tbl}><thead><tr>
+      <th style={S.th}>Phiếu</th><th style={S.th}>Loại</th><th style={S.th}>Ngày</th><th style={S.th}>VT Xuất</th><th style={S.th}>Mục đích</th><th style={S.th}>SL</th><th style={S.th}>Balance</th><th style={S.th}>Trạng thái</th><th style={S.th}>Người</th><th style={S.th}></th>
+    </tr></thead><tbody>
+      {D.exportSlips.length===0?<tr><td colSpan={10} style={{...S.td,textAlign:"center",color:"#64748b",padding:40}}>📭 Chưa có</td></tr>
+      :D.exportSlips.slice().reverse().map(s=>{const ep=EXP_PURPOSE[s.purpose]||EXP_PURPOSE.general;const bal=balanceOf(s);
+        return<tr key={s.id}>
+        <td style={S.td}><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#f97316"/></td>
+        <td style={S.td}><span className="badge" style={{background:s.exportType==="product"?"#8b5cf618":"#f9731618",color:s.exportType==="product"?"#a78bfa":"#fdba74"}}>{s.exportType==="product"?"BTP/TP":"VT"}</span></td>
+        <td style={S.td}>{s.date}</td>
+        <td style={S.td}>{s.productName&&<div style={{fontWeight:700,color:"#a78bfa"}}>🏭 {s.productName} ×{s.productQty}</div>}
+          {(s.items||[]).slice(0,3).map((it,i)=><div key={i} style={{fontSize:11,color:"#94a3b8"}}>● {it.materialName||it.name||"-"} ×{it.quantity}</div>)}
+          {(s.items||[]).length>3&&<div style={{fontSize:10,color:"#64748b"}}>+{s.items.length-3} thêm</div>}
+        </td>
+        <td style={S.td}><span className="badge" style={{background:`${ep.c}18`,color:ep.c}}>{ep.i} {ep.l}</span></td>
+        <td style={{...S.td,fontWeight:800}}>{(s.items||[]).reduce((a,i)=>a+Number(i.quantity),0)}</td>
+        <td style={S.td}>{bal.needsBalance?<span style={{fontSize:11,fontWeight:600,color:bal.balanced?"#34d399":"#f59e0b"}}>{bal.balanced?`✅ ${bal.totalIn}/${bal.totalOut}`:`⚠️ ${bal.totalIn}/${bal.totalOut}`}</span>:<span style={{color:"#64748b",fontSize:11}}>—</span>}</td>
+        <td style={S.td}><StatusBadge status={s.approvalStatus||"pending"}/></td>
+        <td style={S.td}>{s.createdBy}</td>
+        <td style={S.td}><div style={{display:"flex",gap:4}}>
+          <button onClick={()=>generateSlipPDF(s,D)} style={{...S.btn,background:"#374151",padding:"4px 10px",fontSize:11}}>🖨️</button>
+          {hp("delete")&&(!s.approvalStatus||s.approvalStatus==="pending")&&<button onClick={()=>del(s.id)} style={{...S.btn,background:"#ef4444",padding:"4px 10px",fontSize:11}}>🗑</button>}
+        </div></td>
+      </tr>;})}
+    </tbody></table></div></div>
+  </div>;
+}
+
+/* ═══ AUDIT ═══ */
+function AuditMod({D,save,hp,user,openSlip}){
+  const[filter,setFilter]=useState("all");const[det,setDet]=useState(null);const[note,setNote]=useState("");const[aq,setAq]=useState({});
+  const canA=hp("approve");
+  const canADmg=hp("approve_damaged");
+  const pLb={nhap_kho:"Nhập kho hỏng",tra_nsx:"Trả NSX",tieu_huy:"Tiêu hủy"};
+  const all=useMemo(()=>{
+    const i=D.importSlips.map(s=>({...s,slipType:"import"}));
+    const e=D.exportSlips.map(s=>({...s,slipType:"export"}));
+    const d=(D.damagedSlips||[]).map(s=>({...s,slipType:"damaged"}));
+    return[...i,...e,...d].sort((a,b)=>{const o={pending:0,in_review:1,revised:2,rejected:3,approved:4};return(o[a.approvalStatus||"pending"]||0)-(o[b.approvalStatus||"pending"]||0);});
+  },[D.importSlips,D.exportSlips,D.damagedSlips]);
+  const filt=filter==="all"?all:all.filter(s=>(s.approvalStatus||"pending")===filter);
+  const open=s=>{
+    setDet(s);setNote("");
+    if(s.slipType==="import"||s.slipType==="damaged"){setAq({main:Number(s.quantity)||0});}
+    else{const q={};(s.items||[]).forEach((it,i)=>{q[i]=Number(it.quantity)||0;});if(s.productQty)q.product=Number(s.productQty);setAq(q);}
+  };
+  const act=action=>{
+    if(!det)return;if(action==="rejected"&&!note.trim())return alert("Nhập lý do từ chối!");
+    // Damaged slips: only admin can approve
+    if(det.slipType==="damaged"&&!canADmg)return alert("❌ Bạn không có quyền duyệt phiếu VT hỏng!\nCần được cấp quyền 'Duyệt phiếu VT hỏng' trong Tài Khoản.");
+    const log={action,by:user.name,at:nowStr(),note,actualQty:{...aq}};
+    if(det.slipType==="import"){
+      const u=D.importSlips.map(s=>s.id===det.id?{...s,approvalStatus:action,approvedBy:action==="approved"?user.name:s.approvedBy,approvedAt:action==="approved"?nowStr():s.approvedAt,actualQuantity:aq.main,approvalLog:[...(s.approvalLog||[]),log]}:s);
+      save({...D,importSlips:u});
+    }else if(det.slipType==="export"){
+      const u=D.exportSlips.map(s=>s.id===det.id?{...s,approvalStatus:action,approvedBy:action==="approved"?user.name:s.approvedBy,approvedAt:action==="approved"?nowStr():s.approvedAt,approvalLog:[...(s.approvalLog||[]),log]}:s);
+      save({...D,exportSlips:u});
+    }else if(det.slipType==="damaged"){
+      const u=(D.damagedSlips||[]).map(s=>s.id===det.id?{...s,approvalStatus:action,approvedBy:action==="approved"?user.name:s.approvedBy,approvedAt:action==="approved"?nowStr():s.approvedAt,actualQuantity:aq.main,approvalLog:[...(s.approvalLog||[]),log]}:s);
+      save({...D,damagedSlips:u});
+    }
+    setDet(null);
+  };
+  const cnt=st=>all.filter(s=>(s.approvalStatus||"pending")===st).length;
+  const slipColor=s=>s.slipType==="import"?"#06b6d4":s.slipType==="damaged"?"#ef4444":"#f97316";
+  const slipIcon=s=>s.slipType==="import"?"📥":s.slipType==="damaged"?"⚠️":"📤";
+  const slipLabel=s=>s.slipType==="import"?"Nhập":s.slipType==="damaged"?"VT Hỏng":"Xuất";
+  const itemsDisplay=s=>{
+    if(s.slipType==="import")return<span style={{fontWeight:600}}>{s.materialName||s.name||"-"}</span>;
+    if(s.slipType==="damaged")return<span style={{fontWeight:600,color:"#ef4444"}}>⚠️ {s.materialName||s.name||"-"}</span>;
+    const names=(s.items||[]).map(it=>it.materialName||it.name).filter(Boolean);
+    return<div>{s.productName&&<span style={{color:"#a78bfa",fontWeight:600}}>🏭 {s.productName} </span>}
+      {names.length>0?<span>{names[0]}{names.length>1?` +${names.length-1}`:""}</span>:<span style={{color:"#64748b"}}>-</span>}</div>;
+  };
+  /* Can this user approve this specific slip? */
+  const canApproveThis=det?(det.slipType==="damaged"?canADmg:canA):false;
+  return<div className="anim">
+    <h2 style={{margin:"0 0 8px",fontSize:22,fontWeight:700}}>🔍 Kiểm Đếm & Duyệt</h2>
+    <p style={{color:"#94a3b8",fontSize:13,margin:"0 0 20px"}}>Audit kiểm tra thực tế, đối chiếu và duyệt phiếu</p>
+    <div style={{display:"flex",gap:6,marginBottom:20,flexWrap:"wrap"}}>
+      {[{id:"all",l:"Tất cả",c:"#94a3b8"},{id:"pending",l:"⏳ Chờ",c:"#f59e0b"},{id:"in_review",l:"🔍 Kiểm",c:"#3b82f6"},{id:"rejected",l:"❌ Từ chối",c:"#ef4444"},{id:"approved",l:"✅ Duyệt",c:"#10b981"}].map(t=>
+        <button key={t.id} onClick={()=>setFilter(t.id)} style={{...S.btn,padding:"8px 16px",fontSize:12,background:filter===t.id?t.c:"transparent",border:`1px solid ${filter===t.id?t.c:"#2d3f5f"}`,color:filter===t.id?"#fff":"#94a3b8"}}>
+          {t.l} ({t.id==="all"?all.length:cnt(t.id)})</button>)}
+    </div>
+    {det&&<div className="anim" style={{...S.card,borderColor:det.slipType==="damaged"?"#ef4444":"#8b5cf6",borderWidth:2,position:"relative"}}>
+      <div style={{position:"absolute",top:16,right:16,display:"flex",gap:8}}>
+        <button onClick={()=>generateSlipPDF(det,D)} style={{...S.btn,background:"#374151",padding:"6px 14px",fontSize:12}}>🖨️ In PDF</button>
+        <button onClick={()=>setDet(null)} style={{...S.btn,background:"#374151",padding:"6px 14px",fontSize:12}}>✕ Đóng</button>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
+        <div style={{width:48,height:48,borderRadius:12,background:`${slipColor(det)}18`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>{slipIcon(det)}</div>
+        <div><h3 style={{margin:0,fontSize:18,color:slipColor(det)}}>{slipLabel(det)}: {det.slipNumber}</h3>
+          <div style={{fontSize:12,color:"#94a3b8"}}>Ngày: {det.date} | Người: {det.createdBy}</div></div>
+        <StatusBadge status={det.approvalStatus||"pending"}/>
+        {det.slipType==="damaged"&&<span className="badge" style={{background:"#ef444418",color:"#ef4444",marginLeft:4}}>🔒 Cần quyền duyệt VT hỏng</span>}
+      </div>
+      {/* Detail info */}
+      <div style={{padding:16,background:"#0d1320",borderRadius:10,marginBottom:16}}>
+        {(det.slipType==="import"||det.slipType==="damaged")?<div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:12}}>
+            <div><label style={{...S.lbl,fontSize:10}}>Tên VT</label><div style={{fontWeight:600}}>{det.materialName||det.name||"-"}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>NCC</label><div>{det.supplier||"-"}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>Model</label><div>{det.model||"-"}</div></div>
+            <div><label style={{...S.lbl,fontSize:10}}>SKU</label><div>{det.sku||"-"}</div></div>
+          </div>
+          {det.slipType==="import"&&det.linkedSlip&&<div style={{marginTop:8,fontSize:12}}>
+            <b style={{color:"#f59e0b"}}>Phiếu LK:</b> <SlipLink slipNumber={det.linkedSlip} openSlip={openSlip} color="#f59e0b"/>
+          </div>}
+          {det.slipType==="damaged"&&<div style={{marginTop:12,padding:12,background:"#ef444412",borderRadius:8,borderLeft:"4px solid #ef4444"}}>
+            <div style={{fontSize:12}}><b style={{color:"#ef4444"}}>Mục đích:</b> <span style={{color:"#fca5a5"}}>{pLb[det.purpose]||"-"}</span></div>
+            <div style={{fontSize:12,marginTop:4}}><b style={{color:"#06b6d4"}}>Phiếu liên kết:</b> {det.linkedSlip?<SlipLink slipNumber={det.linkedSlip} openSlip={openSlip} color="#22d3ee"/>:"-"}</div>
+            {det.note&&<div style={{fontSize:12,marginTop:4}}><b style={{color:"#94a3b8"}}>Ghi chú:</b> {det.note}</div>}
+          </div>}
+        </div>:<div>
+          {det.productName&&<div style={{marginBottom:8}}><label style={{...S.lbl,fontSize:10,color:"#a78bfa"}}>BTP/TP</label><div style={{fontWeight:700,color:"#a78bfa"}}>🏭 {det.productName} ×{det.productQty}</div></div>}
+          {det.purpose&&<div style={{marginBottom:8}}><span className="badge" style={{background:`${(EXP_PURPOSE[det.purpose]||EXP_PURPOSE.general).c}18`,color:(EXP_PURPOSE[det.purpose]||EXP_PURPOSE.general).c}}>{(EXP_PURPOSE[det.purpose]||EXP_PURPOSE.general).i} {(EXP_PURPOSE[det.purpose]||EXP_PURPOSE.general).l}</span>
+            {det.linkedSlips&&<span style={{marginLeft:10,fontSize:12}}>Phiếu LK: <SlipLink slipNumber={det.linkedSlips} openSlip={openSlip} color="#f59e0b"/></span>}</div>}
+          {(det.items||[]).map((it,i)=><div key={i} style={{padding:8,background:"#111827",borderRadius:6,marginBottom:4}}>
+            <div style={{fontSize:13,fontWeight:600}}>● {it.materialName||it.name||"-"} — SL: {it.quantity}</div>
+            {it.sourceAllocations?.length>0&&<div style={{fontSize:11,color:"#06b6d4",marginTop:4}}>{it.sourceAllocations.map((sa,j)=><span key={j} style={{marginRight:10,cursor:"pointer"}} onClick={()=>openSlip&&openSlip(sa.importSlipNumber)}>📥{sa.importSlipNumber}: {sa.quantity}</span>)}</div>}
+          </div>)}
+        </div>}
+        {det.images?.length>0&&<div style={{marginTop:12}}><label style={{...S.lbl,fontSize:10}}>Ảnh/Video</label><FileThumbs files={det.images} canRemove={false}/></div>}
+      </div>
+      {/* Kiểm đếm */}
+      <div style={{marginBottom:16,padding:16,background:"#0f172a",borderRadius:10,border:`1px solid ${det.slipType==="damaged"?"#ef444430":"#8b5cf630"}`}}>
+        <h4 style={{margin:"0 0 14px",fontSize:14,color:det.slipType==="damaged"?"#ef4444":"#c084fc"}}>🔍 Kiểm Đếm{det.slipType==="damaged"?" VT Hỏng":""}</h4>
+        {(det.slipType==="import"||det.slipType==="damaged")?<div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14}}>
+          <div><label style={{...S.lbl,fontSize:10}}>SL Phiếu</label><div style={{padding:"10px 14px",background:"#1a2744",borderRadius:8,fontWeight:700,fontSize:16,color:det.slipType==="damaged"?"#ef4444":"#06b6d4"}}>{det.quantity}</div></div>
+          <div><label style={{...S.lbl,fontSize:10,color:"#c084fc"}}>SL Thực Tế *</label><input type="number" min="0" style={{...S.inp,fontWeight:700,fontSize:16,borderColor:"#8b5cf6"}} value={aq.main??""} onChange={e=>setAq(q=>({...q,main:Number(e.target.value)}))} disabled={!canApproveThis}/></div>
+          <div><label style={{...S.lbl,fontSize:10}}>Lệch</label><div style={{padding:"10px 14px",background:"#1a2744",borderRadius:8,fontWeight:700,fontSize:16,color:(aq.main||0)===(Number(det.quantity)||0)?"#34d399":"#ef4444"}}>{(aq.main||0)===(Number(det.quantity)||0)?"✅ Khớp":(aq.main||0)-(Number(det.quantity)||0)}</div></div>
+        </div>:<div><table style={{...S.tbl,fontSize:12}}><thead><tr><th style={S.th}>VT</th><th style={S.th}>Phiếu</th><th style={S.th}>Thực tế</th><th style={S.th}>Lệch</th></tr></thead><tbody>
+          {(det.items||[]).map((it,i)=>{const d=(aq[i]||0)-Number(it.quantity||0);return<tr key={i}>
+            <td style={{...S.td,fontWeight:600}}>{it.materialName||it.name||"-"}</td><td style={{...S.td,fontWeight:700}}>{it.quantity}</td>
+            <td style={S.td}><input type="number" min="0" style={{...S.inp,width:100,fontWeight:700,padding:"6px 10px",borderColor:"#8b5cf6"}} value={aq[i]??""} onChange={e=>setAq(q=>({...q,[i]:Number(e.target.value)}))} disabled={!canApproveThis}/></td>
+            <td style={{...S.td,fontWeight:700,color:d===0?"#34d399":"#ef4444"}}>{d===0?"✅":d}</td></tr>;})}
+        </tbody></table></div>}
+      </div>
+      {/* Audit log */}
+      {det.approvalLog?.length>0&&<div style={{marginBottom:16,padding:14,background:"#0d1320",borderRadius:10}}>
+        <h4 style={{margin:"0 0 10px",fontSize:13,color:"#94a3b8"}}>📜 Lịch Sử</h4>
+        {det.approvalLog.map((lg,i)=><div key={i} style={{padding:10,borderLeft:`3px solid ${ASTATUS[lg.action]?.c||"#94a3b8"}`,marginBottom:6,background:`${ASTATUS[lg.action]?.c||"#94a3b8"}08`,borderRadius:"0 8px 8px 0"}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{fontWeight:600,color:ASTATUS[lg.action]?.c}}>{ASTATUS[lg.action]?.i} {ASTATUS[lg.action]?.l}</span><span style={{color:"#64748b"}}>{lg.at}</span></div>
+          <div style={{fontSize:12,color:"#94a3b8"}}>Bởi: <b>{lg.by}</b></div>
+          {lg.note&&<div style={{fontSize:12,color:"#e0e6f0",marginTop:4,fontStyle:"italic"}}>"{lg.note}"</div>}
+        </div>)}
+      </div>}
+      {/* Actions */}
+      {canApproveThis&&(det.approvalStatus||"pending")!=="approved"&&<div>
+        <div style={{marginBottom:12}}><label style={S.lbl}>Ghi chú Audit</label><textarea style={{...S.inp,minHeight:60}} value={note} onChange={e=>setNote(e.target.value)} placeholder="Nhận xét..."/></div>
+        <div style={{display:"flex",gap:10}}>
+          <button onClick={()=>act("in_review")} style={{...S.btn,background:"#3b82f6"}}>🔍 Kiểm đếm</button>
+          <button onClick={()=>act("approved")} style={{...S.btn,background:"#10b981"}}>✅ Duyệt</button>
+          <button onClick={()=>act("rejected")} style={{...S.btn,background:"#ef4444"}}>❌ Từ chối</button>
+        </div>
+      </div>}
+      {!canApproveThis&&(det.approvalStatus||"pending")!=="approved"&&<div style={{padding:14,background:det.slipType==="damaged"?"#ef444412":"#f59e0b12",borderRadius:8,borderLeft:`4px solid ${det.slipType==="damaged"?"#ef4444":"#f59e0b"}`}}>
+        <span style={{fontSize:13,color:det.slipType==="damaged"?"#fca5a5":"#fde047"}}>{det.slipType==="damaged"?"🔒 Bạn cần quyền 'Duyệt phiếu VT hỏng' để duyệt phiếu này.":"🔒 Bạn cần quyền 'Duyệt phiếu (Audit)' để duyệt."}</span>
+      </div>}
+    </div>}
+    {/* Table */}
+    <div style={S.card}><div style={{overflowX:"auto",maxHeight:500}}><table style={S.tbl}><thead><tr>
+      <th style={S.th}>Phiếu</th><th style={S.th}>Loại</th><th style={S.th}>Ngày</th><th style={S.th}>Nội dung</th><th style={S.th}>SL</th><th style={S.th}>Trạng thái</th><th style={S.th}>Lập</th><th style={S.th}>Duyệt</th><th style={S.th}></th>
+    </tr></thead><tbody>
+      {filt.length===0?<tr><td colSpan={9} style={{...S.td,textAlign:"center",color:"#64748b",padding:40}}>📭 Không có</td></tr>
+      :filt.map(s=><tr key={s.id+s.slipType} style={{cursor:"pointer"}} onClick={()=>open(s)}>
+        <td style={S.td}><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color={slipColor(s)}/></td>
+        <td style={S.td}><span className="badge" style={{background:`${slipColor(s)}18`,color:slipColor(s)}}>{slipIcon(s)} {slipLabel(s)}</span></td>
+        <td style={S.td}>{s.date}</td>
+        <td style={S.td}>{itemsDisplay(s)}</td>
+        <td style={{...S.td,fontWeight:700}}>{s.slipType==="import"||s.slipType==="damaged"?s.quantity:(s.items||[]).reduce((a,i)=>a+Number(i.quantity||0),0)}</td>
+        <td style={S.td}><StatusBadge status={s.approvalStatus||"pending"}/></td>
+        <td style={S.td}>{s.createdBy}</td>
+        <td style={{...S.td,color:s.approvedBy?"#34d399":"#64748b"}}>{s.approvedBy||"-"}</td>
+        <td style={S.td}><button style={{...S.btn,background:"#374151",padding:"5px 12px",fontSize:11}} onClick={e=>{e.stopPropagation();open(s);}}>🔍</button></td>
+      </tr>)}
+    </tbody></table></div></div>
+  </div>;
+}
+
+/* ═══ DAMAGED ═══ */
+function DmgMgmt({D,save,hp,user,openSlip}){
+  const[show,setShow]=useState(false);
+  const[f,setF]=useState({materialId:"",materialName:"",quantity:"",purpose:"nhap_kho",note:"",linkedSlip:"",images:[]});
+  const[ls,setLs]=useState("");const[sug,setSug]=useState([]);
+  const genNum=()=>`H${String(D.damagedSlips.filter(s=>s.slipNumber?.endsWith(ddmmyy())).length+1).padStart(3,"0")}-${ddmmyy()}`;
+  const hls=v=>{setLs(v);setF(x=>({...x,linkedSlip:v}));if(v.length>=1){
+    const all=[...D.importSlips.map(s=>({n:s.slipNumber,i:`📥 ${s.materialName||s.name} ×${s.quantity} (${s.date})`})),...D.exportSlips.map(s=>({n:s.slipNumber,i:`📤 ${(s.items||[]).map(it=>it.materialName||it.name).join(", ")} (${s.date})`}))];
+    setSug(all.filter(s=>s.n.toLowerCase().includes(v.toLowerCase())||s.i.toLowerCase().includes(v.toLowerCase())).slice(0,8));
+  }else setSug([]);};
+  const doSave=()=>{
+    if(!f.materialId||!f.quantity)return alert("Điền đủ thông tin VT và SL!");
+    if(!f.linkedSlip||!f.linkedSlip.trim())return alert("❌ Bắt buộc chọn Phiếu liên kết!\nCần xác định nguồn gốc lô hàng VT hỏng.");
+    const exists=[...D.importSlips,...D.exportSlips].find(s=>s.slipNumber===f.linkedSlip);
+    if(!exists)return alert("❌ Số phiếu liên kết không tồn tại!\nVui lòng chọn từ danh sách gợi ý.");
+    save({...D,damagedSlips:[...D.damagedSlips,{id:uid(),slipNumber:genNum(),...f,quantity:Number(f.quantity),date:ddmmyyyy(),createdBy:user.name,type:"damaged",approvalStatus:"pending",approvalLog:[]}]});
+    setF({materialId:"",materialName:"",quantity:"",purpose:"nhap_kho",note:"",linkedSlip:"",images:[]});setLs("");setShow(false);
+  };
+  const del=id=>{const s=D.damagedSlips.find(x=>x.id===id);if(s?.approvalStatus==="approved")return alert("Phiếu đã duyệt, không xóa được!");if(!confirm("Xóa?"))return;save({...D,damagedSlips:D.damagedSlips.filter(x=>x.id!==id)});};
+  const pL={nhap_kho:"Nhập kho hỏng",tra_nsx:"Trả NSX",tieu_huy:"Tiêu hủy"};const pC={nhap_kho:"#3b82f6",tra_nsx:"#f59e0b",tieu_huy:"#ef4444"};
+  return<div className="anim">
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+      <h2 style={{margin:0,fontSize:22,fontWeight:700}}>⚠️ VT Hỏng</h2>
+      {hp("create_damaged")&&<button onClick={()=>setShow(!show)} style={{...S.btn,background:"linear-gradient(135deg,#ef4444,#f97316)"}}>+ Tạo Phiếu</button>}
+    </div>
+    <div style={{padding:12,background:"#ef444412",borderRadius:8,borderLeft:"4px solid #ef4444",marginBottom:16,fontSize:12,color:"#fca5a5"}}>
+      📌 Phiếu VT hỏng <b>bắt buộc</b> liên kết với phiếu nhập/xuất để xác định nguồn gốc lô hàng. Phiếu cần được người có quyền <b>"Duyệt phiếu VT hỏng"</b> phê duyệt.
+    </div>
+    {show&&<div className="anim" style={{...S.card,borderColor:"#ef4444",borderWidth:2}}>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+        <div><label style={S.lbl}>Số Phiếu</label><input style={{...S.ro,color:"#ef4444",fontWeight:700}} value={genNum()} readOnly/></div>
+        <div><label style={S.lbl}>Ngày</label><input style={S.ro} value={ddmmyyyy()} readOnly/></div>
+      </div>
+      <div style={{marginBottom:12}}><CascadeSelect materials={D.materials} types={["main","sub","semi","finished"]} value={f} onChange={d=>setF(x=>({...x,...d}))}/></div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:12,marginBottom:14}}>
+        <div><label style={S.lbl}>SL Hỏng *</label><input type="number" min="1" style={S.inp} value={f.quantity} onChange={e=>setF(x=>({...x,quantity:e.target.value}))}/></div>
+        <div><label style={S.lbl}>Mục đích</label><select style={S.sel} value={f.purpose} onChange={e=>setF(x=>({...x,purpose:e.target.value}))}><option value="nhap_kho">📦 Nhập kho hỏng</option><option value="tra_nsx">🔄 Trả NSX</option><option value="tieu_huy">🗑 Tiêu hủy</option></select></div>
+        <div style={{position:"relative"}}><label style={{...S.lbl,color:"#ef4444"}}>Phiếu liên kết * (bắt buộc)</label>
+          <input style={{...S.inp,borderColor:f.linkedSlip?"#06b6d4":"#ef4444"}} value={ls} onChange={e=>hls(e.target.value)} placeholder="Nhập mã phiếu NK/XK..."/>
+          {sug.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:"#1a2744",border:"1px solid #2d3f5f",borderRadius:8,maxHeight:200,overflow:"auto",zIndex:10}}>
+            {sug.map(s=><div key={s.n} onClick={()=>{setLs(s.n);setF(x=>({...x,linkedSlip:s.n}));setSug([]);}} style={{padding:"10px 14px",cursor:"pointer",fontSize:12,borderBottom:"1px solid #2d3f5f20"}} onMouseEnter={e=>e.target.style.background="#2d3f5f"} onMouseLeave={e=>e.target.style.background="transparent"}>
+              <div style={{fontWeight:600,color:"#06b6d4"}}>{s.n}</div><div style={{fontSize:11,color:"#94a3b8"}}>{s.i}</div></div>)}</div>}
+          {!f.linkedSlip&&<div style={{fontSize:10,color:"#ef4444",marginTop:4}}>❗ Bắt buộc liên kết phiếu để xác định lô hàng</div>}
+        </div>
+        <div><label style={S.lbl}>Ghi chú</label><input style={S.inp} value={f.note} onChange={e=>setF(x=>({...x,note:e.target.value}))}/></div>
+      </div>
+      <div style={{marginBottom:16}}><FileUpload files={f.images||[]} setFiles={fn=>{if(typeof fn==='function')setF(x=>({...x,images:fn(x.images||[])}));else setF(x=>({...x,images:fn}));}}/></div>
+      <div style={{display:"flex",gap:8}}><button onClick={doSave} style={{...S.btn,background:"#ef4444"}}>💾 Lưu</button><button onClick={()=>setShow(false)} style={{...S.btn,background:"#374151"}}>Hủy</button></div>
+    </div>}
+    <div style={S.card}><div style={{overflowX:"auto",maxHeight:500}}><table style={S.tbl}><thead><tr><th style={S.th}>Phiếu</th><th style={S.th}>Ngày</th><th style={S.th}>VT</th><th style={S.th}>SL</th><th style={S.th}>Mục đích</th><th style={S.th}>Phiếu LK</th><th style={S.th}>Trạng thái</th><th style={S.th}>Ảnh</th><th style={S.th}>Người lập</th><th style={S.th}>Người duyệt</th><th style={S.th}></th></tr></thead><tbody>
+      {D.damagedSlips.length===0?<tr><td colSpan={11} style={{...S.td,textAlign:"center",color:"#64748b",padding:40}}>✅ Chưa có</td></tr>
+      :D.damagedSlips.slice().reverse().map(s=><tr key={s.id}>
+        <td style={S.td}><SlipLink slipNumber={s.slipNumber} openSlip={openSlip} color="#ef4444"/></td><td style={S.td}>{s.date}</td>
+        <td style={{...S.td,fontWeight:600}}>{s.materialName||s.name}</td>
+        <td style={{...S.td,fontWeight:800}}>{s.quantity}</td>
+        <td style={S.td}><span className="badge" style={{background:`${pC[s.purpose]}18`,color:pC[s.purpose]}}>{pL[s.purpose]}</span></td>
+        <td style={S.td}><SlipLink slipNumber={s.linkedSlip} openSlip={openSlip} color="#06b6d4"/></td>
+        <td style={S.td}><StatusBadge status={s.approvalStatus||"pending"}/></td>
+        <td style={S.td}><FileThumbs files={s.images} canRemove={false}/></td>
+        <td style={S.td}>{s.createdBy}</td>
+        <td style={{...S.td,color:s.approvedBy?"#34d399":"#64748b"}}>{s.approvedBy||"-"}</td>
+        <td style={S.td}><div style={{display:"flex",gap:4}}>
+          <button onClick={()=>generateSlipPDF({...s,type:"damaged"},D)} style={{...S.btn,background:"#374151",padding:"4px 10px",fontSize:11}}>🖨️</button>
+          {hp("delete")&&(!s.approvalStatus||s.approvalStatus==="pending")&&<button onClick={()=>del(s.id)} style={{...S.btn,background:"#ef4444",padding:"4px 10px",fontSize:11}}>🗑</button>}
+        </div></td>
+      </tr>)}
+    </tbody></table></div></div>
+  </div>;
+}
+
+/* ═══ WARNINGS ═══ */
+function Warns({D,openSlip}){
+  const w=[];
+  /* Balance warnings for ALL export slips with balance-required purposes */
+  D.exportSlips.filter(s=>s.approvalStatus==="approved").forEach(sl=>{
+    const ep=EXP_PURPOSE[sl.purpose]||EXP_PURPOSE.general;
+    if(!ep.bal)return;
+    const totalOut=(sl.items||[]).reduce((a,i)=>a+Number(i.quantity),0);
+    const lkIn=D.importSlips.filter(i=>i.linkedSlip===sl.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+    const lkDmg=(D.damagedSlips||[]).filter(i=>i.linkedSlip===sl.slipNumber).reduce((a,s)=>a+Number(s.quantity),0);
+    const totalIn=lkIn+lkDmg;
+    if(totalIn===0)w.push({t:"error",m:`${ep.i} ${ep.l}: chưa có phiếu bù trừ`,sn:sl.slipNumber,d:`Xuất: ${totalOut} | Nhập liên kết: 0 — Cần tạo phiếu nhập/hỏng với Phiếu LK = ${sl.slipNumber}`});
+    else if(totalIn<totalOut)w.push({t:"warning",m:`${ep.i} ${ep.l}: bù trừ chưa đủ`,sn:sl.slipNumber,d:`Xuất: ${totalOut} | Nhập liên kết: ${totalIn} | Thiếu: ${totalOut-totalIn}`});
+  });
+  /* Stock warnings */
+  D.materials.forEach(m=>{const s=stockOf(m.id,D);if(s<0)w.push({t:"error",m:`"${m.name}" tồn kho ÂM: ${s}`});
+    else if(s<5&&s>0&&(m.type==="main"||m.type==="sub"))w.push({t:"info",m:`"${m.name}" tồn thấp: ${s}`});});
+  const tc={error:"#ef4444",warning:"#f59e0b",info:"#06b6d4"};const ti={error:"❌",warning:"⚠️",info:"ℹ️"};
+  return<div className="anim"><h2 style={{margin:"0 0 24px",fontSize:22,fontWeight:700}}>🔔 Cảnh Báo</h2>
+    <div style={S.card}>{w.length===0?<div style={{textAlign:"center",padding:50}}><div style={{fontSize:48}}>✅</div><div style={{fontSize:16,fontWeight:700,color:"#34d399",marginTop:8}}>Không có cảnh báo!</div></div>
+    :w.map((x,i)=><div key={i} style={{padding:14,marginBottom:10,borderRadius:10,background:`${tc[x.t]}10`,borderLeft:`4px solid ${tc[x.t]}`}}>
+      <div style={{fontSize:14,fontWeight:700,color:tc[x.t]}}>{ti[x.t]} {x.m} {x.sn&&<SlipLink slipNumber={x.sn} openSlip={openSlip} color={tc[x.t]}/>}</div>
+      {x.d&&<div style={{fontSize:12,color:"#94a3b8",marginTop:4}}>{x.d}</div>}
+    </div>)}</div>
+  </div>;
+}
+
+/* ═══ ACCOUNTS ═══ */
+function Accts({D,save,user}){
+  const[show,setShow]=useState(false);const[f,setF]=useState({username:"",password:"",name:"",role:"viewer",permissions:["view"]});
+  const isA=user?.role==="admin";
+  const doSave=()=>{if(!f.username||!f.password||!f.name)return alert("Điền đủ!");if(D.users.find(u=>u.username===f.username))return alert("Tồn tại!");
+    save({...D,users:[...D.users,{id:uid(),...f}]});setF({username:"",password:"",name:"",role:"viewer",permissions:["view"]});setShow(false);};
+  const del=id=>{if(id===user.id)return alert("Không xóa mình!");if(!confirm("Xóa?"))return;save({...D,users:D.users.filter(u=>u.id!==id)});};
+  const tog=p=>setF(x=>({...x,permissions:x.permissions.includes(p)?x.permissions.filter(z=>z!==p):[...x.permissions,p]}));
+  return<div className="anim">
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+      <h2 style={{margin:0,fontSize:22,fontWeight:700}}>👤 Tài Khoản</h2>
+      {isA&&<button onClick={()=>setShow(!show)} style={{...S.btn,background:"linear-gradient(135deg,#3b82f6,#8b5cf6)"}}>+ Tạo TK</button>}
+    </div>
+    {show&&isA&&<div className="anim" style={{...S.card,borderColor:"#3b82f6",borderWidth:2}}>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:14}}>
+        <div><label style={S.lbl}>Username</label><input style={S.inp} value={f.username} onChange={e=>setF(x=>({...x,username:e.target.value}))}/></div>
+        <div><label style={S.lbl}>Mật khẩu</label><input style={S.inp} type="password" value={f.password} onChange={e=>setF(x=>({...x,password:e.target.value}))}/></div>
+        <div><label style={S.lbl}>Tên</label><input style={S.inp} value={f.name} onChange={e=>setF(x=>({...x,name:e.target.value}))}/></div>
+      </div>
+      <div style={{marginBottom:12}}><label style={S.lbl}>Vai trò</label><select style={{...S.sel,width:250}} value={f.role} onChange={e=>setF(x=>({...x,role:e.target.value}))}>{Object.entries(ROLES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+      <div style={{marginBottom:16}}><label style={S.lbl}>Phân quyền</label><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {Object.entries(PERMS).map(([k,v])=><label key={k} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 16px",borderRadius:8,background:f.permissions.includes(k)?"#3b82f618":"#0d1320",border:`2px solid ${f.permissions.includes(k)?"#3b82f6":"#2d3f5f"}`,cursor:"pointer",fontSize:13}}>
+          <input type="checkbox" checked={f.permissions.includes(k)} onChange={()=>tog(k)} style={{accentColor:"#3b82f6"}}/>{v}</label>)}
+      </div></div>
+      <div style={{display:"flex",gap:8}}><button onClick={doSave} style={{...S.btn,background:"#3b82f6"}}>💾 Lưu</button><button onClick={()=>setShow(false)} style={{...S.btn,background:"#374151"}}>Hủy</button></div>
+    </div>}
+    <div style={S.card}><table style={S.tbl}><thead><tr><th style={S.th}>#</th><th style={S.th}>Username</th><th style={S.th}>Tên</th><th style={S.th}>Vai trò</th><th style={S.th}>Quyền</th>{isA&&<th style={S.th}></th>}</tr></thead><tbody>
+      {D.users.map((u,i)=><tr key={u.id}><td style={S.td}>{i+1}</td>
+        <td style={{...S.td,fontWeight:700,color:u.id===user.id?"#34d399":"#e0e6f0"}}>{u.username}{u.id===user.id&&<span style={{fontSize:9,color:"#34d399"}}> (bạn)</span>}</td>
+        <td style={S.td}>{u.name}</td>
+        <td style={S.td}><span className="badge" style={{background:u.role==="admin"?"#8b5cf618":u.role==="auditor"?"#c084fc18":"#3b82f618",color:u.role==="admin"?"#a78bfa":u.role==="auditor"?"#c084fc":"#60a5fa"}}>{ROLES[u.role]||u.role}</span></td>
+        <td style={S.td}><div style={{display:"flex",gap:4,flexWrap:"wrap"}}>{u.permissions?.map(p=><span key={p} style={{padding:"2px 8px",borderRadius:4,fontSize:10,background:p==="approve"?"#c084fc20":p==="approve_damaged"?"#ef444420":p==="create_damaged"?"#f9731620":"#1e3a5f50",color:p==="approve"?"#c084fc":p==="approve_damaged"?"#ef4444":p==="create_damaged"?"#f97316":"#94a3b8"}}>{PERMS[p]}</span>)}</div></td>
+        {isA&&<td style={S.td}>{u.id!==user.id&&<button onClick={()=>del(u.id)} style={{...S.btn,background:"#ef4444",padding:"4px 10px",fontSize:11}}>🗑</button>}</td>}
+      </tr>)}
+    </tbody></table></div>
+  </div>;
+}
+
+/* ═══ MAIN APP ═══ */
+function App(){
+  const[user,setUser]=useState(null);
+  const[D,setD]=useState({users:[],materials:[],importSlips:[],exportSlips:[],damagedSlips:[]});
+  const[tab,setTab]=useState("dashboard");const[le,setLe]=useState("");
+  const[loading,setLoading]=useState(true);const[collapsed,setCollapsed]=useState(false);const[toast,setToast]=useState(null);
+  const[viewSlip,setViewSlip]=useState(null);
+  useEffect(()=>{(async()=>{const d=await API.load();if(d){setD(d);setLoading(false);}else{setLoading(false);setToast({msg:"Khong ket noi duoc server!",type:"error"});}})();},[]);
+  const save=useCallback(async newD=>{setD(newD);const ok=await API.save(newD);if(ok)setToast({msg:"💾 Đã lưu!",type:"success"});else setToast({msg:"❌ Lưu thất bại!",type:"error"});setTimeout(()=>setToast(null),2000);},[]);
+  const login=f=>{const u=D.users.find(x=>x.username===f.username&&x.password===f.password);if(u){setUser(u);setLe("");}else setLe("Sai tên đăng nhập hoặc mật khẩu!");};
+  const hp=p=>user?.permissions?.includes(p)||user?.role==="admin";
+  const openSlip=sn=>setViewSlip(sn);
+  if(loading)return<div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#0a0e1a"}}><div style={{textAlign:"center"}}><div style={{fontSize:48}}>⏳</div><div style={{fontSize:18,color:"#94a3b8"}}>Đang kết nối server...</div><div style={{fontSize:13,color:"#64748b",marginTop:8}}>Chạy: <code style={{color:"#60a5fa"}}>node server.js</code></div></div></div>;
+  if(!user)return<><Login onLogin={login} error={le}/>{toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}</>;
+  const pend=[...D.importSlips,...D.exportSlips,...(D.damagedSlips||[])].filter(s=>!s.approvalStatus||s.approvalStatus==="pending"||s.approvalStatus==="in_review").length;
+  const warnC=(()=>{let c=0;D.materials.forEach(m=>{if(stockOf(m.id,D)<0)c++;});
+    /* Count exports with balance-required purposes that are unbalanced */
+    D.exportSlips.filter(s=>(EXP_PURPOSE[s.purpose]||{}).bal&&s.approvalStatus==="approved").forEach(ex=>{
+      const lkIn=D.importSlips.filter(s=>s.linkedSlip===ex.slipNumber);
+      const lkDmg=(D.damagedSlips||[]).filter(s=>s.linkedSlip===ex.slipNumber);
+      const totalOut=(ex.items||[]).reduce((a,i)=>a+Number(i.quantity),0);
+      const totalIn=lkIn.reduce((a,s)=>a+Number(s.quantity),0)+lkDmg.reduce((a,s)=>a+Number(s.quantity),0);
+      if(totalIn<totalOut)c++;
+    });return c;})();
+  const dmgPend=(D.damagedSlips||[]).filter(s=>!s.approvalStatus||s.approvalStatus==="pending"||s.approvalStatus==="in_review").length;
+  const tabs=[{id:"dashboard",l:"Dashboard",i:"📊"},{id:"materials",l:"Mã VT",i:"📦"},{id:"import",l:"Phiếu Nhập",i:"📥"},{id:"export",l:"Phiếu Xuất",i:"📤"},{id:"audit",l:"Duyệt",i:"🔍",b:pend,bc:"#8b5cf6"},{id:"damaged",l:"VT Hỏng",i:"⚠️",b:dmgPend,bc:"#ef4444"},{id:"warnings",l:"Cảnh Báo",i:"🔔",b:warnC,bc:"#ef4444"},{id:"accounts",l:"Tài Khoản",i:"👤"}];
+  const props={D,save,hp,user,openSlip};
+  return<div style={{minHeight:"100vh",background:"#0a0e1a",color:"#e0e6f0"}}>
+    {toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}
+    {viewSlip&&<SlipDetailModal slipNumber={viewSlip} D={D} onClose={()=>setViewSlip(null)} openSlip={sn=>{setViewSlip(null);setTimeout(()=>setViewSlip(sn),50);}}/>}
+    <header style={{background:"linear-gradient(135deg,#0f1729,#1a2744)",borderBottom:"1px solid #1e3a5f",padding:"0 24px",display:"flex",alignItems:"center",justifyContent:"space-between",height:64,position:"sticky",top:0,zIndex:100}}>
+      <div style={{display:"flex",alignItems:"center",gap:14}}>
+        <button onClick={()=>setCollapsed(!collapsed)} style={{background:"none",border:"none",color:"#94a3b8",fontSize:20,cursor:"pointer"}}>☰</button>
+        <div style={{width:36,height:36,borderRadius:8,background:"linear-gradient(135deg,#3b82f6,#8b5cf6)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:15}}>VT</div>
+        <span style={{fontSize:18,fontWeight:800,background:"linear-gradient(90deg,#60a5fa,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Quản Lý Vật Tư & Sản Xuất</span>
+        <span className="badge" style={{background:"#10b98118",color:"#34d399",marginLeft:8}}>🟢 Server</span>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:14}}>
+        <span style={{fontSize:13,color:"#94a3b8"}}>👤 {user.name}</span>
+        <span className="badge" style={{background:user.role==="admin"?"#8b5cf618":user.role==="auditor"?"#c084fc18":"#3b82f618",color:user.role==="admin"?"#a78bfa":user.role==="auditor"?"#c084fc":"#60a5fa"}}>{ROLES[user.role]}</span>
+        <button onClick={()=>setUser(null)} style={{...S.btn,background:"#ef4444",fontSize:12,padding:"7px 16px"}}>Đăng xuất</button>
+      </div>
+    </header>
+    <div style={{display:"flex",minHeight:"calc(100vh - 64px)"}}>
+      <nav style={{width:collapsed?60:220,background:"#0d1320",borderRight:"1px solid #1e3a5f",padding:"16px 0",flexShrink:0,transition:"width .25s",overflow:"hidden"}}>
+        {tabs.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:collapsed?"14px 0":"12px 20px",justifyContent:collapsed?"center":"flex-start",background:tab===t.id?"linear-gradient(90deg,rgba(59,130,246,.12),transparent)":"transparent",border:"none",borderLeft:tab===t.id?"3px solid #3b82f6":"3px solid transparent",color:tab===t.id?"#60a5fa":"#94a3b8",cursor:"pointer",fontSize:14,position:"relative"}}>
+          <span style={{fontSize:18,flexShrink:0}}>{t.i}</span>{!collapsed&&<span>{t.l}</span>}
+          {t.b>0&&<span className="pulse" style={{position:collapsed?"absolute":"static",top:collapsed?4:undefined,right:collapsed?6:undefined,marginLeft:collapsed?0:"auto",background:t.bc||"#ef4444",color:"#fff",fontSize:10,fontWeight:700,padding:"2px 7px",borderRadius:10,minWidth:18,textAlign:"center"}}>{t.b}</span>}
+        </button>)}
+      </nav>
+      <main style={{flex:1,padding:28,overflow:"auto",maxHeight:"calc(100vh - 64px)"}}>
+        {tab==="dashboard"&&<Dashboard {...props}/>}
+        {tab==="materials"&&<MatMgmt {...props}/>}
+        {tab==="import"&&<ImpMgmt {...props}/>}
+        {tab==="export"&&<ExpMgmt {...props}/>}
+        {tab==="audit"&&<AuditMod {...props}/>}
+        {tab==="damaged"&&<DmgMgmt {...props}/>}
+        {tab==="warnings"&&<Warns {...props}/>}
+        {tab==="accounts"&&<Accts {...props}/>}
+      </main>
+    </div>
+  </div>;
+}
+ReactDOM.render(<App/>,document.getElementById("root"));
+</script>
+</body>
+</html>
