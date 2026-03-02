@@ -1,0 +1,1177 @@
+{
+  "users": [
+    {
+      "id": "u1",
+      "username": "admin",
+      "password": "admin123",
+      "name": "Quản trị viên",
+      "role": "admin",
+      "permissions": [
+        "create_import",
+        "create_export",
+        "approve",
+        "view",
+        "edit",
+        "delete"
+      ]
+    },
+    {
+      "id": "u2",
+      "username": "nhapkho",
+      "password": "nhap123",
+      "name": "NV Nhập kho",
+      "role": "warehouse_in",
+      "permissions": [
+        "create_import",
+        "view"
+      ]
+    },
+    {
+      "id": "u3",
+      "username": "xuatkho",
+      "password": "xuat123",
+      "name": "NV Xuất kho",
+      "role": "warehouse_out",
+      "permissions": [
+        "create_export",
+        "view"
+      ]
+    },
+    {
+      "id": "u4",
+      "username": "audit",
+      "password": "audit123",
+      "name": "NV Kiểm đếm",
+      "role": "auditor",
+      "permissions": [
+        "approve",
+        "view"
+      ]
+    },
+    {
+      "id": "u5",
+      "username": "viewer",
+      "password": "view123",
+      "name": "NV Xem",
+      "role": "viewer",
+      "permissions": [
+        "view"
+      ]
+    },
+    {
+      "id": "4iifourusmm81o5m2",
+      "username": "ADMIN",
+      "password": "admin123",
+      "name": "Khánh Long",
+      "role": "admin",
+      "permissions": [
+        "view",
+        "approve",
+        "create_export",
+        "create_import",
+        "edit",
+        "delete"
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Hộp RAM SSTC DDR4 AMD Intel",
+      "model": "",
+      "sku": "",
+      "supplier": "Nhật Nam",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "c2wtu50wqmm7h9ygd",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Hộp RAM SSTC DDR5  ",
+      "model": "",
+      "sku": "",
+      "supplier": "Nhật Nam",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "xo0kk1yiqmm7haueb",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tản Cái DDR4 DDR5",
+      "model": "",
+      "sku": "",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "mhk0y3d8dmm7hccj7",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tản Đực DDR4 DDR5 ",
+      "model": "",
+      "sku": "",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "g1x5b812pmm7hdb1h",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tem SSTC DDR4 U3200A-C22 8GB",
+      "model": "",
+      "sku": "",
+      "supplier": "SSTC",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "8unxhq77smm7he7sj",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tem SSTC DDR4 U3200A-C22 16GB",
+      "model": "",
+      "sku": "",
+      "supplier": "",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "qj4hy1ufwmm7hetx2",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tem SSTC DDR5 U5600 C46 16GB",
+      "model": "",
+      "sku": "",
+      "supplier": "",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "73kqqh72fmm7hfr3p",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tem SSTC DDR5 U6000 C32 XMP 16GB",
+      "model": "",
+      "sku": "",
+      "supplier": "SSTC",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "5zswzj32rmm7hgg2f",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "model": "U3200A  8GB",
+      "sku": "U3200A 8GB",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "3esmineypmm7hwgk9",
+      "type": "main",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR4 U3200A C22 16GB PCBA",
+      "model": "U3200A 16GB",
+      "sku": "U3200A 16G",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "g6sfsebksmm7hzshv",
+      "type": "main",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR5 6000 C32 XMP 16GB PCBA",
+      "model": "U6000 C32 XMP 16GB",
+      "sku": "U6000-C32-XMP-16G",
+      "supplier": "Apacer ",
+      "note": "Apacer NOX OC",
+      "components": [],
+      "images": [],
+      "id": "9tghhz7z4mm7i97r8",
+      "type": "main",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Tray Ram DDR4 DDR5 ",
+      "model": "",
+      "sku": "",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "7oz8snwdimm7imyxb",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "model": "U3200A-C22 8GB",
+      "sku": "U3200A-C22-8G",
+      "supplier": "Dauking",
+      "note": "",
+      "components": [
+        {
+          "materialId": "mhk0y3d8dmm7hccj7",
+          "quantity": 1
+        },
+        {
+          "materialId": "g1x5b812pmm7hdb1h",
+          "quantity": 1
+        },
+        {
+          "materialId": "3esmineypmm7hwgk9",
+          "quantity": 1
+        }
+      ],
+      "images": [],
+      "id": "ll5zc4qevmm7isfi0",
+      "type": "semi",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR4 U3200A-C22 16G + TẢN NHIỆT + TEM SSTC",
+      "model": "U3200A-C22 16GB",
+      "sku": "U3200A-C22-16G",
+      "supplier": "Dauking",
+      "note": "Đã ráp tản + Tem SSTC",
+      "components": [
+        {
+          "materialId": "mhk0y3d8dmm7hccj7",
+          "quantity": 1
+        },
+        {
+          "materialId": "g1x5b812pmm7hdb1h",
+          "quantity": 1
+        },
+        {
+          "materialId": "qj4hy1ufwmm7hetx2",
+          "quantity": 1
+        },
+        {
+          "materialId": "g6sfsebksmm7hzshv",
+          "quantity": 1
+        }
+      ],
+      "images": [],
+      "id": "jcqjtksaumm7iwj9a",
+      "type": "semi",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "SSTC DDR4 U3200A C22 16GB",
+      "model": "U3200A-C22-16GB",
+      "sku": "U3200A-C22-16G",
+      "supplier": "SSTC",
+      "note": "DRAM + TẢN + TEM + TRAY + HỘP ",
+      "components": [
+        {
+          "materialId": "ll5zc4qevmm7isfi0",
+          "quantity": 1
+        },
+        {
+          "materialId": "7oz8snwdimm7imyxb",
+          "quantity": 1
+        },
+        {
+          "materialId": "c2wtu50wqmm7h9ygd",
+          "quantity": 1
+        }
+      ],
+      "images": [],
+      "id": "cymiewjixmm7jdjsj",
+      "type": "finished",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "Thùng Ram hiệu SSTC ",
+      "model": "",
+      "sku": "",
+      "supplier": "Nhật Nam",
+      "note": "Qui cách 100 cái / thùng",
+      "components": [],
+      "images": [],
+      "id": "fsoldy54emm7jjgrg",
+      "type": "sub",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "SSTC DDR4 U3200A C22 8GB",
+      "model": "U3200A-C22-8GB",
+      "sku": "U3200A-C22-8G",
+      "supplier": "SSTC",
+      "note": "DRAM + TẢN + TEM + TRAY + HỘP",
+      "components": [
+        {
+          "materialId": "ll5zc4qevmm7isfi0",
+          "quantity": 1
+        },
+        {
+          "materialId": "7oz8snwdimm7imyxb",
+          "quantity": 1
+        },
+        {
+          "materialId": "c2wtu50wqmm7h9ygd",
+          "quantity": 1
+        }
+      ],
+      "images": [],
+      "id": "j4egxvfwhmm7jmx4g",
+      "type": "finished",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "SSTC DDR5 U6000 C32 16GB",
+      "model": "U6000-C46-16GB",
+      "sku": "U6000-C46-16GB",
+      "supplier": "SSTC",
+      "note": "DRAM + TẢN + TEM + TRAY + HỘP",
+      "components": [],
+      "images": [],
+      "id": "0gmrafyfvmm7jpyli",
+      "type": "finished",
+      "createdAt": "01/03/2026"
+    },
+    {
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "model": "U3200A 8GB",
+      "sku": "U3200A 8GB",
+      "supplier": "Timo",
+      "note": "",
+      "components": [],
+      "images": [],
+      "id": "o1tdea0scmm9e85y1",
+      "type": "main",
+      "createdAt": "02/03/2026"
+    }
+  ],
+  "importSlips": [
+    {
+      "id": "91khxuemomm7kig7v",
+      "slipNumber": "N001-010326",
+      "materialId": "g6sfsebksmm7hzshv",
+      "materialName": "",
+      "supplier": "Dauking",
+      "model": "U3200A 16GB",
+      "sku": "U3200A 16G",
+      "quantity": 1000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "DDR4 U3200A C22 16GB PCBA",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "rejected",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:01",
+          "note": "Kiểm tra chỉ có 995",
+          "actualQty": {
+            "main": 1000
+          }
+        },
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:01",
+          "note": "Đếm lại thấy đủ",
+          "actualQty": {
+            "main": 1000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:01",
+      "actualQuantity": 1000
+    },
+    {
+      "id": "iq1ywm86cmm7kmicx",
+      "slipNumber": "N002-010326",
+      "materialId": "3esmineypmm7hwgk9",
+      "materialName": "",
+      "supplier": "Dauking",
+      "model": "U3200A  8GB",
+      "sku": "U3200A 8GB",
+      "quantity": 4000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:02",
+          "note": "Đếm chỉ có 3980 nên duyệt 3980",
+          "actualQty": {
+            "main": 3980
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:02",
+      "actualQuantity": 3980
+    },
+    {
+      "id": "i4tdofli3mm7lmet6",
+      "slipNumber": "N003-010326",
+      "materialId": "c2wtu50wqmm7h9ygd",
+      "materialName": "",
+      "supplier": "Nhật Nam",
+      "model": "",
+      "sku": "",
+      "quantity": 4000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Hộp RAM SSTC DDR4 AMD Intel",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:23",
+          "note": "",
+          "actualQty": {
+            "main": 4000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:23",
+      "actualQuantity": 4000
+    },
+    {
+      "id": "cdcnzkpaumm7ln8ml",
+      "slipNumber": "N004-010326",
+      "materialId": "g1x5b812pmm7hdb1h",
+      "materialName": "",
+      "supplier": "",
+      "model": "",
+      "sku": "",
+      "quantity": 6000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Tản Đực DDR4 DDR5 ",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "rejected",
+      "approvalLog": [
+        {
+          "action": "in_review",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:21",
+          "note": "",
+          "actualQty": {
+            "main": 6000
+          }
+        },
+        {
+          "action": "rejected",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:22",
+          "note": "ko có tên nhà cung cấp",
+          "actualQty": {
+            "main": 6000
+          }
+        }
+      ],
+      "actualQuantity": 6000
+    },
+    {
+      "id": "txdofsi3qmm7lqk8h",
+      "slipNumber": "N005-010326",
+      "materialId": "g1x5b812pmm7hdb1h",
+      "materialName": "",
+      "supplier": "Dauking",
+      "model": "",
+      "sku": "",
+      "quantity": 6000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Tản Đực DDR4 DDR5 ",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:23",
+          "note": "",
+          "actualQty": {
+            "main": 6000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:23",
+      "actualQuantity": 6000
+    },
+    {
+      "id": "iqqqveak2mm7lre8t",
+      "slipNumber": "N006-010326",
+      "materialId": "mhk0y3d8dmm7hccj7",
+      "materialName": "",
+      "supplier": "Dauking",
+      "model": "",
+      "sku": "",
+      "quantity": 7000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Tản Cái DDR4 DDR5",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:24",
+          "note": "",
+          "actualQty": {
+            "main": 7000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:24",
+      "actualQuantity": 7000
+    },
+    {
+      "id": "pa75m5lxymm7lundj",
+      "slipNumber": "N007-010326",
+      "materialId": "7oz8snwdimm7imyxb",
+      "materialName": "",
+      "supplier": "Dauking",
+      "model": "",
+      "sku": "",
+      "quantity": 3000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Tray Ram DDR4 DDR5 ",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:26",
+          "note": "",
+          "actualQty": {
+            "main": 3000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:26",
+      "actualQuantity": 3000
+    },
+    {
+      "id": "7h7b8f12vmm7m72kt",
+      "slipNumber": "N008-010326",
+      "materialId": "fsoldy54emm7jjgrg",
+      "materialName": "",
+      "supplier": "Nhật Nam",
+      "model": "",
+      "sku": "",
+      "quantity": 1000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Thùng Ram hiệu SSTC ",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 17:36",
+          "note": "",
+          "actualQty": {
+            "main": 1000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 17:36",
+      "actualQuantity": 1000
+    },
+    {
+      "id": "obzvvt5jymm7o9fc1",
+      "slipNumber": "N009-010326",
+      "materialId": "lwnsey1bimm7m1adu",
+      "materialName": "",
+      "supplier": "ABC",
+      "model": "",
+      "sku": "",
+      "quantity": 500,
+      "linkedSlip": "",
+      "images": [],
+      "name": "Thùng Ram hiệu SSTC ",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "01/03/2026 18:34",
+          "note": "",
+          "actualQty": {
+            "main": 500
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "01/03/2026 18:34",
+      "actualQuantity": 500
+    },
+    {
+      "id": "r7y2efzcamm95qvo2",
+      "slipNumber": "N001-020326",
+      "materialId": "ll5zc4qevmm7isfi0",
+      "materialName": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "supplier": "Dauking",
+      "model": "U3200A-C22 8GB",
+      "sku": "U3200A-C22-8G",
+      "quantity": 100,
+      "linkedSlip": "X001-010326",
+      "images": [],
+      "name": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "date": "02/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "rejected",
+      "approvalLog": [
+        {
+          "action": "rejected",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 19:59",
+          "note": "Kiểm thiếu",
+          "actualQty": {
+            "main": 100
+          }
+        }
+      ],
+      "actualQuantity": 100
+    },
+    {
+      "id": "5rt1tmyc0mm96tj63",
+      "slipNumber": "N002-020326",
+      "materialId": "ll5zc4qevmm7isfi0",
+      "materialName": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "supplier": "Dauking",
+      "model": "U3200A-C22 8GB",
+      "sku": "U3200A-C22-8G",
+      "quantity": 100,
+      "linkedSlip": "X001-010326",
+      "images": [],
+      "name": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "date": "02/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "rejected",
+      "approvalLog": [
+        {
+          "action": "rejected",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 20:04",
+          "note": "Không khớp ",
+          "actualQty": {
+            "main": 90
+          }
+        }
+      ],
+      "actualQuantity": 90
+    },
+    {
+      "id": "uwbxtlq74mm973yrh",
+      "slipNumber": "N003-020326",
+      "materialId": "ll5zc4qevmm7isfi0",
+      "materialName": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "supplier": "Dauking",
+      "model": "U3200A-C22 8GB",
+      "sku": "U3200A-C22-8G",
+      "quantity": 100,
+      "linkedSlip": "X001-010326",
+      "images": [],
+      "name": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "date": "02/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "in_review",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 20:09",
+          "note": "Đủ",
+          "actualQty": {
+            "main": 100
+          }
+        },
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 20:09",
+          "note": "",
+          "actualQty": {
+            "main": 100
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 20:09",
+      "actualQuantity": 100
+    },
+    {
+      "id": "i7wtfyacamm99z1cn",
+      "slipNumber": "N004-020326",
+      "materialId": "qv00w8xqwmm99yj3w",
+      "materialName": "DDR4 U3200A C22 8GB PCBA",
+      "supplier": "Temo",
+      "model": "U3200A-C22-8GB",
+      "sku": "U3200A-C22-8G",
+      "quantity": 5000,
+      "linkedSlip": "",
+      "images": [],
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "date": "02/03/2026",
+      "createdAt": "02/03/2026 21:29",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 21:29",
+          "note": "Đếm đủ",
+          "actualQty": {
+            "main": 5000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 21:29",
+      "actualQuantity": 5000
+    },
+    {
+      "id": "bm01x0l0gmm9acxld",
+      "slipNumber": "N005-020326",
+      "materialId": "fsoldy54emm7jjgrg",
+      "materialName": "Thùng Ram hiệu SSTC ",
+      "supplier": "Nhật Nam",
+      "model": "",
+      "sku": "",
+      "quantity": 10,
+      "linkedSlip": "X001-010326",
+      "images": [],
+      "name": "Thùng Ram hiệu SSTC ",
+      "date": "02/03/2026",
+      "createdAt": "02/03/2026 21:40",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 21:40",
+          "note": "Đủ",
+          "actualQty": {
+            "main": 10
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 21:40",
+      "actualQuantity": 10
+    },
+    {
+      "id": "42q08b2m3mm9e8urp",
+      "slipNumber": "N006-020326",
+      "materialId": "o1tdea0scmm9e85y1",
+      "materialName": "DDR4 U3200A C22 8GB PCBA",
+      "supplier": "Timo",
+      "model": "U3200A 8GB",
+      "sku": "U3200A 8GB",
+      "quantity": 5000,
+      "linkedSlip": "",
+      "images": [],
+      "bomAllocations": {},
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "date": "02/03/2026",
+      "createdAt": "02/03/2026 23:29",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 23:29",
+          "note": "ok",
+          "actualQty": {
+            "main": 5000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 23:29",
+      "actualQuantity": 5000
+    },
+    {
+      "id": "e7zsszngvmm9eiu1r",
+      "slipNumber": "N007-020326",
+      "materialId": "3esmineypmm7hwgk9",
+      "materialName": "DDR4 U3200A C22 8GB PCBA",
+      "supplier": "Dauking",
+      "model": "U3200A  8GB",
+      "sku": "U3200A 8GB",
+      "quantity": 1000,
+      "linkedSlip": "",
+      "images": [],
+      "bomAllocations": {},
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "date": "02/03/2026",
+      "createdAt": "02/03/2026 23:36",
+      "createdBy": "Quản trị viên",
+      "type": "import",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 23:36",
+          "note": "ok",
+          "actualQty": {
+            "main": 1000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 23:36",
+      "actualQuantity": 1000
+    }
+  ],
+  "exportSlips": [
+    {
+      "id": "8cwc9rfm4mm7ob6ak",
+      "slipNumber": "X001-010326",
+      "items": [
+        {
+          "materialId": "mhk0y3d8dmm7hccj7",
+          "materialName": "Tản Cái DDR4 DDR5",
+          "supplier": "Dauking",
+          "model": "",
+          "sku": "",
+          "quantity": 100,
+          "isLinked": true
+        },
+        {
+          "materialId": "g1x5b812pmm7hdb1h",
+          "materialName": "Tản Đực DDR4 DDR5 ",
+          "supplier": "Dauking",
+          "model": "",
+          "sku": "",
+          "quantity": 100,
+          "isLinked": true
+        },
+        {
+          "materialId": "3esmineypmm7hwgk9",
+          "materialName": "DDR4 U3200A C22 8GB PCBA",
+          "supplier": "Dauking",
+          "model": "U3200A  8GB",
+          "sku": "U3200A 8GB",
+          "quantity": 100,
+          "isLinked": true
+        },
+        {
+          "materialId": "fsoldy54emm7jjgrg",
+          "materialName": "",
+          "supplier": "Nhật Nam",
+          "model": "",
+          "sku": "",
+          "quantity": "10",
+          "isLinked": false,
+          "name": "Thùng Ram hiệu SSTC "
+        }
+      ],
+      "purpose": "production",
+      "productMaterialId": "ll5zc4qevmm7isfi0",
+      "productName": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "productQty": 100,
+      "linkedSlips": "",
+      "note": "",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "export",
+      "exportType": "product",
+      "images": [],
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 00:45",
+          "note": "",
+          "actualQty": {
+            "0": 100,
+            "1": 100,
+            "2": 100,
+            "3": 10,
+            "product": 100
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 00:45"
+    },
+    {
+      "id": "b0o8k4823mm7ons12",
+      "slipNumber": "X002-010326",
+      "items": [
+        {
+          "materialId": "g6sfsebksmm7hzshv",
+          "materialName": "",
+          "supplier": "Dauking",
+          "model": "U3200A 16GB",
+          "sku": "U3200A 16G",
+          "quantity": "08000",
+          "name": "DDR4 U3200A C22 16GB PCBA"
+        }
+      ],
+      "purpose": "general",
+      "productMaterialId": null,
+      "productName": null,
+      "productQty": null,
+      "linkedSlips": "",
+      "note": "",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "export",
+      "exportType": "simple",
+      "images": [],
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 01:04",
+          "note": "",
+          "actualQty": {
+            "0": 8000
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 01:04"
+    },
+    {
+      "id": "h79sy1wfjmm7pd6fs",
+      "slipNumber": "X003-010326",
+      "items": [
+        {
+          "materialId": "3esmineypmm7hwgk9",
+          "materialName": "",
+          "supplier": "Dauking",
+          "model": "U3200A  8GB",
+          "sku": "U3200A 8GB",
+          "quantity": "50",
+          "name": "DDR4 U3200A C22 8GB PCBA"
+        }
+      ],
+      "purpose": "general",
+      "productMaterialId": null,
+      "productName": null,
+      "productQty": null,
+      "linkedSlips": "",
+      "note": "",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "export",
+      "exportType": "simple",
+      "images": [],
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 01:04",
+          "note": "",
+          "actualQty": {
+            "0": 50
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 01:04"
+    },
+    {
+      "id": "47k8sokd2mm98hgb3",
+      "slipNumber": "X001-020326",
+      "items": [
+        {
+          "materialId": "mhk0y3d8dmm7hccj7",
+          "materialName": "Tản Cái DDR4 DDR5",
+          "supplier": "Dauking",
+          "model": "",
+          "sku": "",
+          "quantity": 1,
+          "isLinked": true,
+          "sourceAllocations": []
+        },
+        {
+          "materialId": "g1x5b812pmm7hdb1h",
+          "materialName": "Tản Đực DDR4 DDR5 ",
+          "supplier": "Dauking",
+          "model": "",
+          "sku": "",
+          "quantity": 1,
+          "isLinked": true,
+          "sourceAllocations": []
+        },
+        {
+          "materialId": "3esmineypmm7hwgk9",
+          "materialName": "DDR4 U3200A C22 8GB PCBA",
+          "supplier": "Dauking",
+          "model": "U3200A  8GB",
+          "sku": "U3200A 8GB",
+          "quantity": "100",
+          "isLinked": true,
+          "sourceAllocations": [
+            {
+              "importSlipId": "iq1ywm86cmm7kmicx",
+              "importSlipNumber": "N002-010326",
+              "quantity": 100
+            }
+          ]
+        }
+      ],
+      "purpose": "production",
+      "productMaterialId": "ll5zc4qevmm7isfi0",
+      "productName": "DDR4 U3200A-C22 8G TẢN NHIỆT ",
+      "productQty": 1,
+      "linkedSlips": "",
+      "note": "",
+      "date": "02/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "export",
+      "exportType": "product",
+      "images": [],
+      "approvalStatus": "rejected",
+      "approvalLog": [
+        {
+          "action": "rejected",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 21:23",
+          "note": "xuất vật tư không hợp lý",
+          "actualQty": {
+            "0": 1,
+            "1": 1,
+            "2": 100,
+            "product": 1
+          }
+        }
+      ]
+    }
+  ],
+  "damagedSlips": [
+    {
+      "id": "ctfeixtr7mm7p2wf2",
+      "slipNumber": "H001-010326",
+      "materialId": "g6sfsebksmm7hzshv",
+      "materialName": "",
+      "quantity": 4,
+      "purpose": "nhap_kho",
+      "note": "",
+      "linkedSlip": "N001-010326",
+      "images": [],
+      "name": "DDR4 U3200A C22 16GB PCBA",
+      "supplier": "Dauking",
+      "model": "U3200A 16GB",
+      "sku": "U3200A 16G",
+      "date": "01/03/2026",
+      "createdBy": "Quản trị viên",
+      "approvalStatus": "approved",
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 00:53",
+      "actualQuantity": 4,
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 00:53",
+          "note": "",
+          "actualQty": {
+            "main": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "ls289e4cimm820kqp",
+      "slipNumber": "H002-020326",
+      "materialId": "3esmineypmm7hwgk9",
+      "materialName": "DDR4 U3200A C22 8GB PCBA",
+      "quantity": 2,
+      "purpose": "nhap_kho",
+      "note": "",
+      "linkedSlip": "N002-010326",
+      "images": [],
+      "name": "DDR4 U3200A C22 8GB PCBA",
+      "supplier": "Dauking",
+      "model": "U3200A  8GB",
+      "sku": "U3200A 8GB",
+      "date": "02/03/2026",
+      "createdBy": "Quản trị viên",
+      "type": "damaged",
+      "approvalStatus": "approved",
+      "approvalLog": [
+        {
+          "action": "approved",
+          "by": "Quản trị viên",
+          "at": "02/03/2026 00:59",
+          "note": "",
+          "actualQty": {
+            "main": 2
+          }
+        }
+      ],
+      "approvedBy": "Quản trị viên",
+      "approvedAt": "02/03/2026 00:59",
+      "actualQuantity": 2
+    }
+  ]
+}
